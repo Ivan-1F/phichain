@@ -17,13 +17,25 @@ pub struct GameUiPlugin;
 impl Plugin for GameUiPlugin {
     fn build(&self, app: &mut App) {
         app.insert_resource(BaseTextScale(1.0))
+            .add_observer(style_new_text_observer)
             .add_systems(
                 Update,
-                (update_base_text_scale_system, update_text_scale_system)
+                (
+                    update_base_text_scale_system,
+                    (
+                        update_text_size_system,
+                        update_ui_text_margin_system,
+                        update_pause_button_size_system,
+                    )
+                        .run_if(resource_changed::<BaseTextScale>),
+                )
                     .chain()
                     .in_set(GameSet),
             )
-            .add_systems(Update, update_ui_text_margin_system)
+            .add_systems(
+                Update,
+                update_text_font_system.run_if(resource_changed::<CjkRegion>),
+            )
             // combo
             .add_systems(Startup, setup_combo_ui_system)
             .add_systems(Update, update_combo_system.in_set(GameSet))
@@ -37,8 +49,7 @@ impl Plugin for GameUiPlugin {
                 Update,
                 update_name_system
                     .in_set(GameSet)
-                    .run_if(resource_exists_and_changed::<GameConfig>)
-                    .before(update_text_scale_system), // make sure update_name_system will not override font_size
+                    .run_if(resource_exists_and_changed::<GameConfig>),
             )
             // level
             .add_systems(Startup, spawn_level_ui_system)
@@ -46,8 +57,7 @@ impl Plugin for GameUiPlugin {
                 Update,
                 update_level_system
                     .in_set(GameSet)
-                    .run_if(resource_exists_and_changed::<GameConfig>)
-                    .before(update_text_scale_system), // make sure update_level_system will not override font_size
+                    .run_if(resource_exists_and_changed::<GameConfig>),
             )
             // progress bar
             .add_systems(Startup, spawn_progress_bar_system)
@@ -58,13 +68,7 @@ impl Plugin for GameUiPlugin {
                     .run_if(resource_exists::<AudioDuration>),
             )
             // pause button
-            .add_systems(Startup, spawn_pause_button_system)
-            .add_systems(
-                Update,
-                update_pause_button_size_system
-                    .after(update_base_text_scale_system)
-                    .in_set(GameSet),
-            );
+            .add_systems(Startup, spawn_pause_button_system);
     }
 }
 
@@ -72,19 +76,27 @@ impl Plugin for GameUiPlugin {
 #[derive(Component, Debug)]
 struct TextScale(f32);
 
+impl TextScale {
+    fn font_size(&self, base: &BaseTextScale) -> FontSize {
+        FontSize::Px(base.0 * 1.32 * self.0)
+    }
+}
+
 /// Base game ui base text scale
-#[derive(Resource, Debug)]
+#[derive(Resource, Debug, PartialEq)]
 struct BaseTextScale(f32);
 
 fn update_base_text_scale_system(
     mut scale: ResMut<BaseTextScale>,
     game_viewport: Res<GameViewport>,
 ) {
-    scale.0 = if game_viewport.0.width() > game_viewport.0.height() * 0.75 {
-        game_viewport.0.height() / 18.75
-    } else {
-        game_viewport.0.width() / 14.0625
-    };
+    scale.set_if_neq(BaseTextScale(
+        if game_viewport.0.width() > game_viewport.0.height() * 0.75 {
+            game_viewport.0.height() / 18.75
+        } else {
+            game_viewport.0.width() / 14.0625
+        },
+    ));
 }
 
 /// Marker component to represent the combo number text
@@ -262,25 +274,36 @@ fn spawn_level_ui_system(mut commands: Commands) {
         });
 }
 
-fn update_text_scale_system(
-    scale: Res<BaseTextScale>,
+fn style_new_text_observer(
+    add: On<Add<TextScale>>,
     region: Res<CjkRegion>,
     asset_server: Res<AssetServer>,
-    mut query: Query<(&mut TextFont, &TextScale)>,
+    scale: Res<BaseTextScale>,
+    mut texts: Query<(&mut TextFont, &TextScale)>,
+) -> Result {
+    let (mut font, text_scale) = texts.get_mut(add.entity)?;
+    font.font = region.game_font(asset_server.load(LATIN_FONT), &asset_server);
+    font.font_size = text_scale.font_size(&scale);
+    Ok(())
+}
+
+fn update_text_font_system(
+    region: Res<CjkRegion>,
+    asset_server: Res<AssetServer>,
+    mut texts: Query<&mut TextFont, With<TextScale>>,
 ) {
-    let mut font = None;
-    for (mut text, text_scale) in &mut query {
-        if region.is_changed() || text.is_added() {
-            text.font = font
-                .get_or_insert_with(|| {
-                    region.game_font(asset_server.load(LATIN_FONT), &asset_server)
-                })
-                .clone();
-        }
-        let size = bevy::text::FontSize::Px(scale.0 * 1.32 * text_scale.0);
-        if text.font_size != size {
-            text.font_size = size;
-        }
+    let source = region.game_font(asset_server.load(LATIN_FONT), &asset_server);
+    for mut font in &mut texts {
+        font.font = source.clone();
+    }
+}
+
+fn update_text_size_system(
+    scale: Res<BaseTextScale>,
+    mut texts: Query<(&mut TextFont, &TextScale)>,
+) {
+    for (mut font, text_scale) in &mut texts {
+        font.font_size = text_scale.font_size(&scale);
     }
 }
 
@@ -414,11 +437,16 @@ fn update_progress_bar_system(
         0.0
     };
 
-    let mut fill = fill_query.single_mut()?;
-    fill.width = Val::Percent(progress * 100.0);
-
-    let mut marker = marker_query.single_mut()?;
-    marker.left = Val::Percent(progress * 100.0 - PROGRESS_BAR_MARKER_WIDTH_PERCENT / 2.0);
+    fill_query
+        .single_mut()?
+        .map_unchanged(|node| &mut node.width)
+        .set_if_neq(Val::Percent(progress * 100.0));
+    marker_query
+        .single_mut()?
+        .map_unchanged(|node| &mut node.left)
+        .set_if_neq(Val::Percent(
+            progress * 100.0 - PROGRESS_BAR_MARKER_WIDTH_PERCENT / 2.0,
+        ));
 
     Ok(())
 }
