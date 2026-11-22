@@ -1,6 +1,6 @@
+use crate::bpm::BpmIndex;
 use bevy::{prelude::*, sprite::Anchor};
 use phichain_assets::{HoldParts, ImageAssets, RespackDimensions};
-use phichain_chart::bpm_list::BpmList;
 use phichain_chart::constants::{CANVAS_HEIGHT, CANVAS_WIDTH};
 use phichain_chart::event::LineEventKind;
 use phichain_chart::line::{Line, LineOpacity, LinePosition, LineRotation};
@@ -77,9 +77,9 @@ pub fn update_note_system(
     mut query: Query<(&mut Transform, &mut Visibility, &Note)>,
     game_viewport: Res<GameViewport>,
     time: Res<ChartTime>,
-    bpm_list: Res<BpmList>,
+    bpm_index: Res<BpmIndex>,
 ) {
-    let beat = bpm_list.beat_at(time.0);
+    let beat = bpm_index.beat_at(time.0);
     for (mut transform, mut visibility, note) in &mut query {
         transform.translation.x = (note.x / CANVAS_WIDTH) * game_viewport.0.width()
             / scale::line_world_scale(game_viewport.0.width());
@@ -115,9 +115,9 @@ pub fn compute_line_system(
         With<Line>,
     >,
     time: Res<ChartTime>,
-    bpm_list: Res<BpmList>,
+    bpm_index: Res<BpmIndex>,
 ) {
-    let beat: f32 = bpm_list.beat_at(time.0).into();
+    let beat: f32 = bpm_index.beat_at(time.0).into();
     line_query.par_iter_mut().for_each(
         |(line, mut position, mut rotation, mut opacity, mut speed)| {
             let value = |kind| index.evaluate(line, kind, beat);
@@ -188,17 +188,17 @@ pub fn update_note_y_system(
         Option<&Highlighted>,
     )>,
     time: Res<ChartTime>,
-    bpm_list: Res<BpmList>,
+    bpm_index: Res<BpmIndex>,
     dimensions: Res<RespackDimensions>,
     index: Res<EventIndex>,
     mut tables: Local<HashMap<Entity, SpeedTable>>,
 ) {
     // speed events rarely change, so their distance tables are only rebuilt then
-    if index.is_changed() || bpm_list.is_changed() {
+    if index.is_changed() || bpm_index.is_changed() {
         tables.clear();
         for (line, _) in &query {
             if let Some(track) = index.track(line, LineEventKind::Speed) {
-                tables.insert(line, SpeedTable::new(track, &bpm_list));
+                tables.insert(line, SpeedTable::new(track, &bpm_index));
             }
         }
     }
@@ -215,11 +215,12 @@ pub fn update_note_y_system(
             if let Ok((mut transform, mut anchor, mut visibility, note, highlighted)) =
                 note_query.get_mut(*child)
             {
-                let mut y = (distance(bpm_list.time_at(note.beat)) - current_distance) * note.speed;
+                let mut y =
+                    (distance(bpm_index.time_at(note.beat)) - current_distance) * note.speed;
                 match note.kind {
                     NoteKind::Hold { hold_beat } => {
                         y = y.max(0.0);
-                        let height = (distance(bpm_list.time_at(note.beat + hold_beat))
+                        let height = (distance(bpm_index.time_at(note.beat + hold_beat))
                             - current_distance)
                             * note.speed
                             - y;
@@ -377,9 +378,9 @@ fn hide_hold_head_system(
     mut head_query: Query<&mut Visibility, With<HoldHead>>,
 
     time: Res<ChartTime>,
-    bpm_list: Res<BpmList>,
+    bpm_index: Res<BpmIndex>,
 ) {
-    let beat = bpm_list.beat_at(time.0);
+    let beat = bpm_index.beat_at(time.0);
     for (note, children) in &note_query {
         for child in children {
             if let Ok(mut visibility) = head_query.get_mut(*child) {
@@ -424,17 +425,19 @@ pub fn update_line_texture_system(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::bpm::BpmPlugin;
     use crate::event::{EventIndexPlugin, EventOf};
+    use phichain_chart::bpm_list::BpmPoint;
     use phichain_chart::{beat, event};
 
     #[test]
     fn line_state_uses_defaults_before_its_first_events_and_after_removal() {
         let mut app = App::new();
-        app.add_plugins((TaskPoolPlugin::default(), EventIndexPlugin))
+        app.add_plugins((TaskPoolPlugin::default(), EventIndexPlugin, BpmPlugin))
             .init_resource::<ButtonInput<KeyCode>>()
-            .init_resource::<BpmList>()
             .insert_resource(ChartTime(0.0))
             .add_systems(Update, compute_line_system);
+        app.world_mut().spawn(BpmPoint::new(beat!(0), 120.0));
 
         let line = app.world_mut().spawn(Line::default()).id();
         let events = [
@@ -449,7 +452,7 @@ mod tests {
             app.world_mut().spawn((event, EventOf(line))).id()
         });
 
-        let event_time = app.world().resource::<BpmList>().time_at(beat!(2));
+        let event_time = app.world().resource::<BpmIndex>().time_at(beat!(2));
         let state = |app: &App| {
             let line = app.world().entity(line);
             (

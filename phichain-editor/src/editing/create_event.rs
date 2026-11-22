@@ -1,6 +1,6 @@
 use bevy::prelude::*;
-use phichain_chart::bpm_list::BpmList;
 use phichain_chart::easing::Easing;
+use phichain_game::bpm::BpmIndex;
 
 use crate::editing::history::Edits;
 use crate::hotkey::{Hotkey, HotkeyContext, HotkeyExt};
@@ -65,7 +65,7 @@ fn create_event_system(
     event_timelines: Query<(), With<EventTimeline>>,
 
     window_query: Query<&Window>,
-    bpm_list: Res<BpmList>,
+    bpm_index: Res<BpmIndex>,
 
     mut edits: Edits,
 
@@ -102,7 +102,7 @@ fn create_event_system(
 
     let calc_event_attrs = || {
         let time = ctx.y_to_time(cursor_position.y);
-        let beat = bpm_list.beat_at(time).value();
+        let beat = bpm_index.beat_at(time).value();
         let beat = ctx.settings.attach(beat);
 
         (track_at(viewport, cursor_position.x), beat)

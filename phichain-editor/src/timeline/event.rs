@@ -12,9 +12,9 @@ use bevy::platform::collections::HashMap;
 use bevy::prelude::{Component, DetectChanges, Entity, In, Local, MessageWriter, Query, Res};
 use egui::{Align2, Color32, FontId, Rect, Sense, Stroke, StrokeKind, Ui};
 use phichain_chart::beat::Beat;
-use phichain_chart::bpm_list::BpmList;
 use phichain_chart::event::{LineEvent, LineEventKind, LineEventValue};
 use phichain_chart::line::Line;
+use phichain_game::bpm::BpmIndex;
 use phichain_game::event::{EventIndex, EventOf, EventTrack};
 use std::sync::Arc;
 
@@ -158,7 +158,7 @@ pub fn event_timeline_ui(
     targets: TimelineTargets,
     ctx: TimelineContext,
     event_query: Query<(&LineEvent, Entity, Option<&Selected>, Option<&PendingOf>)>,
-    bpm_list: Res<BpmList>,
+    bpm_index: Res<BpmIndex>,
     mut clicks: MessageWriter<TimelineClick>,
     mut seek_to: MessageWriter<SeekTo>,
     mut edits: Edits,
@@ -193,11 +193,11 @@ pub fn event_timeline_ui(
 
     let get_event_rect = |event: &LineEvent| {
         let x = track(event.kind).center().x;
-        let y = ctx.time_to_y(bpm_list.time_at(event.start_beat));
+        let y = ctx.time_to_y(bpm_index.time_at(event.start_beat));
 
         let size = egui::Vec2::new(
             event_width,
-            y - ctx.time_to_y(bpm_list.time_at(event.end_beat)),
+            y - ctx.time_to_y(bpm_index.time_at(event.end_beat)),
         );
 
         let center = egui::Pos2::new(x, y - size.y / 2.0);
@@ -447,7 +447,7 @@ pub fn event_timeline_ui(
             };
             texts.push((kind, rect.min, galley, color));
             if response.clicked() {
-                seek_to.write(SeekTo(bpm_list.time_at(endpoint.beat)));
+                seek_to.write(SeekTo(bpm_index.time_at(endpoint.beat)));
             }
         }
     }
@@ -475,7 +475,7 @@ pub fn event_timeline_ui(
         );
     }
     // evaluated the same way the line itself is
-    let beat: f32 = bpm_list.beat_at(chart_time.0).into();
+    let beat: f32 = bpm_index.beat_at(chart_time.0).into();
     for kind in LineEventKind::ALL {
         let value = index.evaluate(line_entity, kind, beat);
         let painter = ui.painter().with_clip_rect(track(kind));
@@ -504,7 +504,7 @@ pub fn event_timeline_drag_selection(
     targets: TimelineTargets,
     rects: Query<&TimelineRect>,
     event_query: Query<(&LineEvent, &EventOf, Entity)>,
-    bpm_list: Res<BpmList>,
+    bpm_index: Res<BpmIndex>,
 ) -> Vec<Entity> {
     let (Some(line_entity), Ok(TimelineRect(viewport))) =
         (targets.get(timeline), rects.get(timeline))
@@ -522,7 +522,7 @@ pub fn event_timeline_drag_selection(
         .filter(|x| {
             let event = x.0;
             x_range.contains(track_rect(local, event.kind).center().x)
-                && time_range.contains(bpm_list.time_at(event.start_beat))
+                && time_range.contains(bpm_index.time_at(event.start_beat))
         })
         .map(|x| x.2)
         .collect()

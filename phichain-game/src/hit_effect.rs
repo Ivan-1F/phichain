@@ -1,3 +1,4 @@
+use crate::bpm::BpmIndex;
 use crate::constants::PERFECT_COLOR;
 use crate::event::EventIndex;
 use crate::layer::HIT_EFFECT_LAYER;
@@ -6,7 +7,6 @@ use bevy::prelude::*;
 use bevy_prototype_lyon::prelude::*;
 use bevy_prototype_lyon::shapes;
 use phichain_assets::{HitEffectAtlas, ImageAssets, RespackMeta};
-use phichain_chart::bpm_list::BpmList;
 use phichain_chart::constants::{CANVAS_HEIGHT, CANVAS_WIDTH};
 use phichain_chart::easing::Easing;
 use phichain_chart::event::LineEventKind;
@@ -195,7 +195,7 @@ fn spawn_hit_effect_system(
     line_query: Query<Option<&ChildOf>, With<Line>>,
     index: Res<EventIndex>,
     time: Res<ChartTime>,
-    bpm_list: Res<BpmList>,
+    bpm_index: Res<BpmIndex>,
     assets: Res<ImageAssets>,
     paused: Res<Paused>,
 
@@ -212,11 +212,11 @@ fn spawn_hit_effect_system(
     }
 
     for (note, child_of, entity, played) in &query {
-        let note_time = bpm_list.time_at(note.beat);
+        let note_time = bpm_index.time_at(note.beat);
 
         // For hold notes, use current time; for other notes, use note hit time
         let effect_beat: f32 = match note.kind {
-            NoteKind::Hold { .. } => bpm_list.beat_at(time.0).into(),
+            NoteKind::Hold { .. } => bpm_index.beat_at(time.0).into(),
             _ => note.beat.value(),
         };
 
@@ -262,10 +262,10 @@ fn spawn_hit_effect_system(
 
         match note.kind {
             NoteKind::Hold { .. } => {
-                let end_time = bpm_list.time_at(note.end_beat());
+                let end_time = bpm_index.time_at(note.end_beat());
 
                 // half-beat interval at the current BPM
-                let interval = 30.0 / bpm_list.bpm_at(time.0);
+                let interval = 30.0 / bpm_index.bpm_at(time.0);
 
                 if note_time <= time.0
                     && time.0 <= end_time

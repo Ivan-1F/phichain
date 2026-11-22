@@ -30,8 +30,8 @@ use bevy::math::Vec2;
 use bevy::prelude::*;
 use phichain_chart::beat;
 use phichain_chart::beat::Beat;
-use phichain_chart::bpm_list::BpmList;
 use phichain_game::audio::AudioDuration;
+use phichain_game::bpm::BpmIndex;
 
 /// Opacity of the vertical lane separator lines on timelines
 pub const LANE_LINE_OPACITY: f32 = 40.0 / 255.0;
@@ -69,7 +69,7 @@ impl Plugin for TimelinePlugin {
 /// Resources and context to work with timelines
 #[derive(SystemParam)]
 pub struct TimelineContext<'w> {
-    bpm_list: Res<'w, BpmList>,
+    bpm_index: Res<'w, BpmIndex>,
     pub settings: Res<'w, TimelineSettings>,
     current_time: Res<'w, ChartTime>,
     pub viewport: Res<'w, TimelineViewport>,
@@ -89,13 +89,13 @@ impl TimelineContext<'_> {
         let density = self.settings.density;
         let latest = self.y_to_time(top).min(self.audio_duration.0.as_secs_f32());
         let earliest = self.y_to_time(bottom);
-        let first = (self.bpm_list.beat_at_f32(earliest) * density as f32)
+        let first = (self.bpm_index.beat_at_f32(earliest) * density as f32)
             .ceil()
             .max(0.0) as u32;
-        let last = (self.bpm_list.beat_at_f32(latest) * density as f32).floor();
+        let last = (self.bpm_index.beat_at_f32(latest) * density as f32).floor();
         (first..)
             .take_while(move |index| *index as f32 <= last)
-            .map(move |index| (index, self.bpm_list.time_at(beat!(0, index, density))))
+            .map(move |index| (index, self.bpm_index.time_at(beat!(0, index, density))))
     }
 
     pub fn time_to_y(&self, time: f32) -> f32 {
@@ -105,7 +105,7 @@ impl TimelineContext<'_> {
     }
 
     pub fn beat_to_y(&self, beat: Beat) -> f32 {
-        self.time_to_y(self.bpm_list.time_at(beat))
+        self.time_to_y(self.bpm_index.time_at(beat))
     }
 
     pub fn y_to_time(&self, y: f32) -> f32 {
@@ -116,11 +116,11 @@ impl TimelineContext<'_> {
 
     #[allow(dead_code)]
     pub fn y_to_beat(&self, y: f32) -> Beat {
-        self.bpm_list.beat_at(self.y_to_time(y))
+        self.bpm_index.beat_at(self.y_to_time(y))
     }
 
     pub fn y_to_beat_f32(&self, y: f32) -> f32 {
-        self.bpm_list.beat_at_f32(self.y_to_time(y))
+        self.bpm_index.beat_at_f32(self.y_to_time(y))
     }
 }
 
@@ -140,8 +140,8 @@ pub mod common {
     use egui::{
         Align, Align2, Color32, CornerRadius, FontId, Id, Layout, Rect, RichText, Sense, Ui,
     };
-    use phichain_chart::bpm_list::BpmList;
     use phichain_chart::line::Line;
+    use phichain_game::bpm::BpmIndex;
 
     /// Opacity of the horizontal beat grid lines on timelines
     const BEAT_LINE_OPACITY: f32 = 40.0 / 255.0;
@@ -471,12 +471,12 @@ pub mod common {
     }
 
     pub fn bpm_change_ui(ui: &mut Ui, world: &mut World) {
-        let mut state: SystemState<(TimelineContext, Res<BpmList>)> = SystemState::new(world);
-        let Ok((ctx, bpm_list)) = state.get_mut(world) else {
+        let mut state: SystemState<(TimelineContext, Res<BpmIndex>)> = SystemState::new(world);
+        let Ok((ctx, bpm_index)) = state.get_mut(world) else {
             return;
         };
-        for point in &bpm_list.0 {
-            let y = ctx.time_to_y(bpm_list.time_at(point.beat));
+        for point in bpm_index.points() {
+            let y = ctx.time_to_y(bpm_index.time_at(point.beat));
 
             let rect = egui::Rect::from_center_size(
                 egui::Pos2::new(ctx.viewport.0.width() / 2.0 + ctx.viewport.0.min.x, y),

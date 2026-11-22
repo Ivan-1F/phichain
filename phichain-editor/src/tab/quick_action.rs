@@ -6,20 +6,20 @@ use bevy::ecs::system::SystemState;
 use bevy::prelude::*;
 use bevy_persistent::Persistent;
 use egui::{vec2, Ui};
-use phichain_chart::bpm_list::BpmList;
 use phichain_game::audio::AudioDuration;
+use phichain_game::bpm::BpmIndex;
 
 pub fn quick_action(ui: &mut Ui, world: &mut World) {
     let mut state: SystemState<(
         ResMut<Persistent<EditorSettings>>,
         ResMut<ToastsStorage>,
         Res<Timing>,
-        Res<BpmList>,
+        Res<BpmIndex>,
         Res<AudioDuration>,
         MessageWriter<SeekTo>,
     )> = SystemState::new(world);
 
-    let Ok((mut editor_settings, mut toasts, timing, bpm_list, duration, mut events)) =
+    let Ok((mut editor_settings, mut toasts, timing, bpm_index, duration, mut events)) =
         state.get_mut(world)
     else {
         return;
@@ -111,7 +111,7 @@ pub fn quick_action(ui: &mut Ui, world: &mut World) {
         let seconds = timing.now();
         let mut second_binding = seconds;
         // TODO: maybe this can be optimized
-        let beats = bpm_list.beat_at(seconds).value();
+        let beats = bpm_index.beat_at(seconds).value();
         let mut beat_binding = beats;
 
         ui.horizontal(|ui| {
@@ -128,7 +128,7 @@ pub fn quick_action(ui: &mut Ui, world: &mut World) {
                     .range(0.0..=duration.0.as_secs_f32()),
             )
             .named(t!("quick_action.time"));
-            let max_beat = bpm_list.beat_at(duration.0.as_secs_f32());
+            let max_beat = bpm_index.beat_at(duration.0.as_secs_f32());
             ui.add_sized(
                 vec2(55.0, 18.0),
                 egui::DragValue::new(&mut beat_binding)
@@ -144,7 +144,7 @@ pub fn quick_action(ui: &mut Ui, world: &mut World) {
         }
 
         if beat_binding != beats {
-            events.write(SeekTo(bpm_list.time_at(beat_binding.into())));
+            events.write(SeekTo(bpm_index.time_at(beat_binding.into())));
         }
     });
 }

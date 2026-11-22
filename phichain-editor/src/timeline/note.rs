@@ -13,10 +13,10 @@ use crate::ui::widgets::easing::EasingGraph;
 use bevy::prelude::*;
 use bevy_egui::EguiUserTextures;
 use egui::{Color32, Pos2, Rect, Sense, Ui};
-use phichain_chart::bpm_list::BpmList;
 use phichain_chart::constants::CANVAS_WIDTH;
 use phichain_chart::line::Line;
 use phichain_chart::note::{Note, NoteKind};
+use phichain_game::bpm::BpmIndex;
 use phichain_game::curve_note_track::{CurveNote, CurveNoteTrack};
 use phichain_game::highlight::Highlighted;
 use std::cmp::Ordering;
@@ -39,7 +39,7 @@ pub fn note_timeline_ui(
     selected_query: Query<&Selected>,
     track_query: Query<(CurveNoteTrack, Entity)>,
     children_query: Query<&Children>,
-    bpm_list: Res<BpmList>,
+    bpm_index: Res<BpmIndex>,
     (assets, dimensions, images, textures): (
         Res<phichain_assets::EguiImageAssets>,
         Res<phichain_assets::RespackDimensions>,
@@ -65,9 +65,9 @@ pub fn note_timeline_ui(
 
     let viewport_margin = 100.0;
     let is_visible = |note: &Note| {
-        let bottom = ctx.time_to_y(bpm_list.time_at(note.beat));
+        let bottom = ctx.time_to_y(bpm_index.time_at(note.beat));
         let top = match note.kind {
-            NoteKind::Hold { hold_beat } => ctx.time_to_y(bpm_list.time_at(note.beat + hold_beat)),
+            NoteKind::Hold { hold_beat } => ctx.time_to_y(bpm_index.time_at(note.beat + hold_beat)),
             _ => bottom,
         };
         top <= viewport.bottom() + viewport_margin && bottom >= viewport.top() - viewport_margin
@@ -96,7 +96,7 @@ pub fn note_timeline_ui(
             let note = $note;
 
             let x = viewport.min.x + (note.x / CANVAS_WIDTH + 0.5) * viewport.width();
-            let y = ctx.time_to_y(bpm_list.time_at(note.beat));
+            let y = ctx.time_to_y(bpm_index.time_at(note.beat));
 
             let get_asset = |handle: &Handle<Image>| {
                 (
@@ -123,7 +123,7 @@ pub fn note_timeline_ui(
             let size = match note.kind {
                 NoteKind::Hold { hold_beat } => egui::Vec2::new(
                     size.x as f32 * unit,
-                    y - ctx.time_to_y(bpm_list.time_at(note.beat + hold_beat)),
+                    y - ctx.time_to_y(bpm_index.time_at(note.beat + hold_beat)),
                 ),
                 _ => egui::Vec2::new(size.x as f32 * unit, size.y as f32 * unit),
             };
@@ -233,9 +233,9 @@ pub fn note_timeline_ui(
             };
 
             let from_x = viewport.min.x + (from.x / CANVAS_WIDTH + 0.5) * viewport.width();
-            let from_y = ctx.time_to_y(bpm_list.time_at(from.beat));
+            let from_y = ctx.time_to_y(bpm_index.time_at(from.beat));
             let to_x = viewport.min.x + (to.x / CANVAS_WIDTH + 0.5) * viewport.width();
-            let to_y = ctx.time_to_y(bpm_list.time_at(to.beat));
+            let to_y = ctx.time_to_y(bpm_index.time_at(to.beat));
             let rect = Rect::from_two_pos(Pos2::new(from_x, from_y), Pos2::new(to_x, to_y));
             edits
                 .component(entity, track.options, t!("history.edit_tracks", count = 1))
@@ -261,7 +261,7 @@ pub fn note_timeline_drag_selection(
     rects: Query<&TimelineRect>,
     children_query: Query<&Children>,
     note_query: Query<(&Note, Entity)>,
-    bpm_list: Res<BpmList>,
+    bpm_index: Res<BpmIndex>,
 ) -> Vec<Entity> {
     let (Some(line_entity), Ok(TimelineRect(viewport))) =
         (targets.get(timeline), rects.get(timeline))
@@ -281,7 +281,7 @@ pub fn note_timeline_drag_selection(
         .filter(|x| {
             let note = x.0;
             x_range.contains((note.x / CANVAS_WIDTH + 0.5) * viewport.width())
-                && time_range.contains(bpm_list.time_at(note.beat))
+                && time_range.contains(bpm_index.time_at(note.beat))
         })
         .map(|x| x.1)
         .collect()
@@ -310,8 +310,10 @@ mod tests {
 
     #[test]
     fn drag_selection_only_selects_notes_of_the_target_line() {
-        let mut world = World::new();
-        world.init_resource::<BpmList>();
+        let mut app = App::new();
+        app.add_plugins(phichain_game::bpm::BpmPlugin);
+        let mut world = std::mem::take(app.world_mut());
+        world.spawn(phichain_chart::bpm_list::BpmPoint::new(Beat::ZERO, 120.0));
         let line = world.spawn(Line::default()).id();
         let other = world.spawn(Line::default()).id();
         world.insert_resource(SelectedLine(other));

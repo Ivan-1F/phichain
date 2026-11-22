@@ -19,7 +19,7 @@ use std::collections::HashMap;
 /// ---
 ///
 /// - [phichain_chart::offset::Offset] will be inserted into the world
-/// - [phichain_chart::bpm_list::BpmList] will be inserted into the world
+/// - Entities with component [`phichain_chart::bpm_list::BpmPoint`] will be spawned into the world
 /// - Entities with components [`Line`] and [`Note`] will be spawned into the world, with parent-child relationship
 pub fn load_project(project: &Project, commands: &mut Commands) -> anyhow::Result<()> {
     let json = std::fs::read_to_string(project.path.chart_path())?;
@@ -80,9 +80,9 @@ pub fn load_line(line: SerializedLine, commands: &mut Commands, parent: Option<E
 }
 
 /// Load a chart to the world using a [`Commands`]
-fn load(chart: PhichainChart, commands: &mut Commands) {
+pub(crate) fn load(chart: PhichainChart, commands: &mut Commands) {
     commands.insert_resource(chart.offset);
-    commands.insert_resource(chart.bpm_list);
+    commands.spawn_batch(chart.bpm_list.into_points());
 
     for line in chart.lines {
         load_line(line, commands, None);

@@ -17,7 +17,7 @@ use bevy::window::{CursorLeft, CursorMoved, PrimaryWindow};
 use bevy_egui::{egui, EguiContext, EguiOutput, PrimaryEguiContext};
 use image::RgbImage;
 use phichain_chart::beat::Beat;
-use phichain_chart::bpm_list::BpmList;
+use phichain_game::bpm::BpmIndex;
 use phichain_game::loader::nonblocking::LoadingProject;
 use std::collections::{BTreeMap, VecDeque};
 use std::io::Write;
@@ -239,7 +239,7 @@ pub fn drive_system(
     asset_server: Res<AssetServer>,
     dialogs: Query<(Entity, &PendingDialog)>,
     timelines: Option<Timelines>,
-    bpm_list: Option<Res<BpmList>>,
+    bpm_index: Option<Res<BpmIndex>>,
     mut seek: MessageWriter<SeekTo>,
     mut inject: Inject,
 ) {
@@ -434,10 +434,10 @@ pub fn drive_system(
             }
         }
         Command::Seek(beat) => {
-            let Some(bpm_list) = &bpm_list else {
+            let Some(bpm_index) = &bpm_index else {
                 runner.fail("Cannot seek before a project opens", None);
             };
-            seek.write(SeekTo(bpm_list.time_at(Beat::from(beat))));
+            seek.write(SeekTo(bpm_index.time_at(Beat::from(beat))));
             runner.settle = respond;
         }
         Command::Image(shot) => {

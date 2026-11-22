@@ -7,10 +7,10 @@ use crate::timing::ChartTime;
 use bevy::prelude::*;
 use num::Rational32;
 use phichain_chart::beat::Beat;
-use phichain_chart::bpm_list::BpmList;
 use phichain_chart::event::{LineEvent, LineEventKind, LineEventValue};
 use phichain_chart::id::Identified;
 use phichain_chart::serialization::SerializedLine;
+use phichain_game::bpm::BpmIndex;
 use phichain_game::event::EventIndex;
 pub(crate) use phichain_game::loader::load_line as spawn_line;
 use phichain_game::Pending;
@@ -62,10 +62,10 @@ pub(super) fn create_line_from_selected_system(
     index: Res<EventIndex>,
     pending: Query<(), With<Pending>>,
     time: Res<ChartTime>,
-    bpm_list: Res<BpmList>,
+    bpm_index: Res<BpmIndex>,
     mut edits: Edits,
 ) -> Result {
-    let beat = bpm_list.beat_at(time.0).value();
+    let beat = bpm_index.beat_at(time.0).value();
     let events = LineEventKind::ALL
         .into_iter()
         .filter_map(|kind| {

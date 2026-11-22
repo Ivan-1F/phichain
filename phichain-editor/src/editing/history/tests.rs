@@ -5,6 +5,7 @@ use bevy::ecs::system::RunSystemOnce;
 use phichain_chart::beat::Beat;
 use phichain_chart::line::Line;
 use phichain_chart::note::NoteKind;
+use phichain_game::bpm::BpmIndex;
 use phichain_game::{Derived, Pending};
 
 fn fixture() -> (App, Entity) {
@@ -608,28 +609,23 @@ fn undoing_an_inserted_parent_keeps_the_original_line_and_events() {
 
 #[test]
 fn bpm_history_restores_source_points_and_recomputes_timing() {
-    use phichain_chart::bpm_list::{BpmList, BpmPoint};
+    use phichain_chart::bpm_list::BpmPoint;
     use phichain_chart::id::BpmPointId;
     let mut app = App::new();
-    app.add_plugins((
-        IdIndexPlugin,
-        HistoryPlugin,
-        crate::editing::bpm::BpmEditingPlugin,
-    ));
-    app.insert_resource(BpmList::default());
-    crate::editing::bpm::load(app.world_mut());
+    app.add_plugins((IdIndexPlugin, HistoryPlugin, phichain_game::bpm::BpmPlugin));
+    app.world_mut().spawn(BpmPoint::new(Beat::ZERO, 120.0));
     open_document(app.world_mut());
     let id = BpmPointId::new();
     apply_edit(app.world_mut(), "add bpm", |commands| {
         commands.spawn((id, BpmPoint::new(Beat::from(4.0), 240.0)));
     });
     assert_eq!(
-        app.world().resource::<BpmList>().time_at(Beat::from(8.0)),
+        app.world().resource::<BpmIndex>().time_at(Beat::from(8.0)),
         3.0
     );
     undo(&mut app);
     assert_eq!(
-        app.world().resource::<BpmList>().time_at(Beat::from(8.0)),
+        app.world().resource::<BpmIndex>().time_at(Beat::from(8.0)),
         4.0
     );
     redo(&mut app);
@@ -642,7 +638,7 @@ fn bpm_history_restores_source_points_and_recomputes_timing() {
         commands.entity(entity).despawn();
     });
     assert_eq!(
-        app.world().resource::<BpmList>().time_at(Beat::from(8.0)),
+        app.world().resource::<BpmIndex>().time_at(Beat::from(8.0)),
         4.0
     );
     undo(&mut app);
@@ -653,20 +649,15 @@ fn bpm_history_restores_source_points_and_recomputes_timing() {
         .unwrap();
     assert_ne!(entity, restored);
     assert_eq!(
-        app.world().resource::<BpmList>().time_at(Beat::from(8.0)),
+        app.world().resource::<BpmIndex>().time_at(Beat::from(8.0)),
         3.0
     );
     assert_eq!(
-        serde_json::to_value(app.world().resource::<BpmList>()).unwrap(),
+        serde_json::to_value(app.world().resource::<BpmIndex>().points()).unwrap(),
         serde_json::json!([
             {"beat": [0, 0, 1], "bpm": 120.0}, {"beat": [4, 0, 1], "bpm": 240.0}
         ])
     );
-    close_document(app.world_mut());
-    app.world_mut().remove_resource::<BpmList>();
-    crate::editing::bpm::unload(app.world_mut());
-    app.world_mut().flush();
-    assert!(!app.world().contains_resource::<BpmList>());
 }
 
 #[test]

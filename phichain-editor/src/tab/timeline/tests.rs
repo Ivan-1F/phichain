@@ -8,7 +8,7 @@ use crate::timeline::settings::TimelineSettings;
 use crate::timeline::target::FollowSelectedLine;
 use crate::timing::ChartTime;
 use egui::{Context, Event, Id, Modifiers, PointerButton, Pos2, RawInput, Rect};
-use phichain_chart::{bpm_list::BpmList, offset::Offset};
+use phichain_chart::{beat::Beat, bpm_list::BpmPoint, offset::Offset};
 use phichain_game::audio::AudioDuration;
 use std::time::Duration;
 
@@ -70,7 +70,9 @@ fn world_with_badges() -> World {
         |_: In<(Entity, Rect)>| vec![],
         |_: In<Entity>| "Events".to_owned(),
     );
+    app.add_plugins(phichain_game::bpm::BpmPlugin);
     let mut world = std::mem::take(app.world_mut());
+    world.spawn(BpmPoint::new(Beat::ZERO, 120.0));
     world.insert_resource(TimelineViewport(bevy::math::Rect::new(
         8.0, 8.0, 592.0, 392.0,
     )));
@@ -78,7 +80,6 @@ fn world_with_badges() -> World {
         show_waveform: false,
         ..Default::default()
     });
-    world.init_resource::<BpmList>();
     world.insert_resource(Offset(0.0));
     world.insert_resource(ChartTime(0.0));
     world.insert_resource(AudioDuration(Duration::from_secs(60)));

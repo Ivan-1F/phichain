@@ -1,6 +1,6 @@
 use bevy::prelude::*;
-use phichain_chart::bpm_list::BpmList;
 use phichain_chart::note::{Note, NoteKind};
+use phichain_game::bpm::BpmIndex;
 
 use crate::constants::CANVAS_WIDTH;
 use crate::editing::history::Edits;
@@ -66,7 +66,7 @@ fn create_note_system(
     note_timelines: Query<(), With<NoteTimeline>>,
 
     window_query: Query<&Window>,
-    bpm_list: Res<BpmList>,
+    bpm_index: Res<BpmIndex>,
 
     mut edits: Edits,
 
@@ -97,7 +97,7 @@ fn create_note_system(
 
     let calc_note_attrs = || {
         let time = ctx.y_to_time(cursor_position.y);
-        let beat = bpm_list.beat_at(time).value();
+        let beat = bpm_index.beat_at(time).value();
         let beat = ctx.settings.attach(beat);
 
         let x = (cursor_position.x - viewport.min.x) / viewport.width();

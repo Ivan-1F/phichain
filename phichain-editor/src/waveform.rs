@@ -98,8 +98,10 @@ mod tests {
     use crate::timeline::settings::TimelineSettings;
     use crate::timing::ChartTime;
     use bevy_kira_audio::prelude::Frame;
-    use phichain_chart::bpm_list::BpmList;
+    use phichain_chart::beat::Beat;
+    use phichain_chart::bpm_list::BpmPoint;
     use phichain_game::audio::AudioDuration;
+    use phichain_game::bpm::BpmPlugin;
 
     fn impulse() -> StaticSoundData {
         let mut frames = vec![Frame::from_mono(0.0); 4096];
@@ -117,7 +119,10 @@ mod tests {
         let rect = Rect::from_min_max(pos2(10.0, 30.0), pos2(500.0, 630.0));
         for zoom in [0.1, 1.0, 5.0] {
             for offset_ms in [-500.0, 0.0, 500.0] {
-                let mut world = World::new();
+                let mut app = App::new();
+                app.add_plugins(BpmPlugin);
+                let mut world = std::mem::take(app.world_mut());
+                world.spawn(BpmPoint::new(Beat::ZERO, 120.0));
                 world.insert_resource(TimelineSettings {
                     zoom,
                     ..Default::default()
@@ -125,7 +130,6 @@ mod tests {
                 world.insert_resource(TimelineViewport(bevy::math::Rect::new(
                     10.0, 30.0, 800.0, 630.0,
                 )));
-                world.insert_resource(BpmList::default());
                 world.insert_resource(ChartTime(1.95 - offset_ms / 1000.0));
                 world.insert_resource(Offset(offset_ms));
                 world.insert_resource(AudioDuration(std::time::Duration::from_secs(4)));

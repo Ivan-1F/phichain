@@ -13,10 +13,10 @@ use bevy::ecs::system::RunSystemOnce;
 use bevy::prelude::*;
 use bevy::world_serialization::{DynamicWorld, DynamicWorldBuilder};
 use phichain_chart::beat::Beat;
-use phichain_chart::bpm_list::BpmList;
 use phichain_chart::curve_note_track::CurveNoteTrackOptions;
 use phichain_chart::event::LineEvent;
 use phichain_chart::note::Note;
+use phichain_game::bpm::BpmIndex;
 use phichain_game::curve_note_track::{
     CurveNoteTrackFrom, CurveNoteTrackTo, CurveNoteTracksFrom, CurveNoteTracksTo,
 };
@@ -162,7 +162,7 @@ fn paste_system(
     window: Single<&Window>,
     layout: TimelineLayout,
     ctx: TimelineContext,
-    bpm_list: Res<BpmList>,
+    bpm_index: Res<BpmIndex>,
     mut edits: Edits,
 ) -> Result {
     let (Some(first), Some(cursor)) = (clipboard.first_beat, window.cursor_position()) else {
@@ -176,7 +176,7 @@ fn paste_system(
     };
     let beat = ctx
         .settings
-        .attach(bpm_list.beat_at(ctx.y_to_time(cursor.y)).value());
+        .attach(bpm_index.beat_at(ctx.y_to_time(cursor.y)).value());
     let delta = beat - first;
     let scene = clipboard.scene.clone();
     edits.once(

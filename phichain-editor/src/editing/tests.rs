@@ -18,11 +18,12 @@ use crate::timeline::target::TimelineOf;
 use crate::timing::ChartTime;
 use bevy::prelude::*;
 use phichain_chart::beat::Beat;
-use phichain_chart::bpm_list::BpmList;
+use phichain_chart::bpm_list::BpmPoint;
 use phichain_chart::event::{LineEvent, LineEventKind, LineEventValue};
 use phichain_chart::line::Line;
 use phichain_chart::note::{Note, NoteKind};
 use phichain_game::audio::AudioDuration;
+use phichain_game::bpm::BpmPlugin;
 use phichain_game::event::EventOf;
 use phichain_game::Pending;
 
@@ -32,7 +33,6 @@ fn editing_test_app() -> (App, Entity) {
         .init_resource::<HotkeyRegistry>()
         .init_resource::<HotkeyState>()
         .init_resource::<TimelineSettings>()
-        .init_resource::<BpmList>()
         .init_resource::<ToastsStorage>()
         .insert_resource(WorkingDirectory(std::path::PathBuf::new()))
         .insert_resource(ChartTime(0.0))
@@ -43,6 +43,7 @@ fn editing_test_app() -> (App, Entity) {
         )))
         .add_plugins((
             IdIndexPlugin,
+            BpmPlugin,
             phichain_game::line::LinePlugin,
             phichain_game::event::EventIndexPlugin,
             HistoryPlugin,
@@ -50,6 +51,7 @@ fn editing_test_app() -> (App, Entity) {
             CreateEventPlugin,
             PendingPlugin,
         ));
+    app.world_mut().spawn(BpmPoint::new(Beat::ZERO, 120.0));
     let defaults = app.world().resource::<HotkeyRegistry>().0.clone();
     for (id, hotkey) in defaults {
         app.world_mut()

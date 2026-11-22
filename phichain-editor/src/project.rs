@@ -201,7 +201,6 @@ fn project_loading_result_observer(
             });
 
             commands.insert_resource(data.project.clone());
-            commands.queue(crate::editing::bpm::load);
             commands.queue(crate::editing::project_settings::load);
             commands.queue(crate::editing::history::open_document);
         }
@@ -293,10 +292,15 @@ fn unload_project_system(
 
         // unload chart basic components
         use crate::selection::SelectedLine;
-        use phichain_chart::{bpm_list::BpmList, offset::Offset};
+        use phichain_chart::{bpm_list::BpmPoint, offset::Offset};
         world.remove_resource::<Offset>();
-        world.remove_resource::<BpmList>();
-        crate::editing::bpm::unload(world);
+        let points: Vec<_> = world
+            .query_filtered::<Entity, With<BpmPoint>>()
+            .iter(world)
+            .collect();
+        for entity in points {
+            world.despawn(entity);
+        }
         world.remove_resource::<SelectedLine>();
 
         // unload lines, notes and events

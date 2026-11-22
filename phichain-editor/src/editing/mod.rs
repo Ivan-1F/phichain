@@ -7,7 +7,6 @@ use crate::hotkey::modifier::Modifier;
 use crate::hotkey::Hotkey;
 use bevy::prelude::*;
 
-pub(crate) mod bpm;
 mod clipboard;
 pub(crate) mod create_curve_note_track;
 mod create_event;
@@ -33,7 +32,6 @@ impl Plugin for EditingPlugin {
             .add_plugins(create_event::CreateEventPlugin)
             .add_plugins(moving::MovingPlugin)
             .add_plugins(line::LineEditingPlugin)
-            .add_plugins(bpm::BpmEditingPlugin)
             .add_plugins(project_settings::ProjectSettingsPlugin)
             .add_action(
                 "phichain.undo",

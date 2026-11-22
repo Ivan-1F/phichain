@@ -4,12 +4,13 @@ use crate::id_index::IdIndexPlugin;
 use bevy::ecs::system::{RunSystemOnce, SystemState};
 use egui::{Context, Modifiers, PointerButton, Pos2, RawInput, Rect};
 use phichain_chart::beat::Beat;
-use phichain_chart::bpm_list::{BpmList, BpmPoint};
+use phichain_chart::bpm_list::BpmPoint;
 use phichain_chart::curve_note_track::CurveNoteTrackOptions;
 use phichain_chart::easing::Easing;
 use phichain_chart::id::CurveNoteTrackId;
 use phichain_chart::offset::Offset;
 use phichain_chart::project::{Project, ProjectMeta, ProjectPath};
+use phichain_game::bpm::BpmIndex;
 use std::path::PathBuf;
 
 fn app() -> App {
@@ -97,8 +98,7 @@ fn redo(app: &mut App) {
 
 fn bpm_app() -> App {
     let mut app = app();
-    app.add_plugins(crate::editing::bpm::BpmEditingPlugin)
-        .insert_resource(BpmList::default())
+    app.add_plugins(phichain_game::bpm::BpmPlugin)
         .insert_resource(crate::timing::ChartTime(0.0))
         .init_resource::<crate::timeline::settings::TimelineSettings>();
     app
@@ -154,8 +154,8 @@ fn bpm_typed_values_are_walled_by_neighbors() {
     );
     assert_eq!(
         app.world()
-            .resource::<BpmList>()
-            .0
+            .resource::<BpmIndex>()
+            .points()
             .iter()
             .map(|point| point.beat)
             .collect::<Vec<_>>(),
@@ -196,7 +196,7 @@ fn bpm_create_uses_the_chart_playhead_with_offset_and_grid_snapping() {
         click(&mut app, &ctx, pos, &mut draw);
 
         assert_eq!(
-            app.world().resource::<BpmList>().0,
+            app.world().resource::<BpmIndex>().points(),
             vec![
                 BpmPoint::new(Beat::ZERO, 120.0),
                 BpmPoint::new(Beat::from(expected_beat), 120.0),
@@ -227,7 +227,7 @@ fn bpm_create_falls_back_after_the_last_point_when_the_playhead_is_before_zero_o
         // Before beat 0 or on an existing point, append after the last point
         // and inherit the tempo in effect there.
         assert_eq!(
-            app.world().resource::<BpmList>().0,
+            app.world().resource::<BpmIndex>().points(),
             vec![
                 BpmPoint::new(Beat::ZERO, 120.0),
                 BpmPoint::new(Beat::from(4.0), 150.0),
@@ -381,8 +381,8 @@ fn bpm_whole_part_drag_is_walled_before_the_next_point() {
     assert_eq!(app.world().get::<BpmPoint>(entity).unwrap().beat, inside);
     assert_eq!(
         app.world()
-            .resource::<BpmList>()
-            .0
+            .resource::<BpmIndex>()
+            .points()
             .iter()
             .map(|point| point.beat)
             .collect::<Vec<_>>(),
@@ -682,7 +682,6 @@ fn timeline_resources(app: &mut App) {
         zoom: 0.5,
         ..Default::default()
     })
-    .insert_resource(BpmList::default())
     .insert_resource(crate::timing::ChartTime(0.0))
     .insert_resource(crate::tab::timeline::TimelineViewport(
         bevy::math::Rect::from_corners(Vec2::ZERO, Vec2::new(600.0, 800.0)),
@@ -690,7 +689,11 @@ fn timeline_resources(app: &mut App) {
     .insert_resource(phichain_game::audio::AudioDuration(
         std::time::Duration::from_secs(60),
     ))
-    .add_plugins(phichain_game::event::EventIndexPlugin);
+    .add_plugins((
+        phichain_game::event::EventIndexPlugin,
+        phichain_game::bpm::BpmPlugin,
+    ));
+    app.world_mut().spawn(BpmPoint::new(Beat::ZERO, 120.0));
 }
 
 #[test]

@@ -6,15 +6,16 @@ use crate::ui::widgets::beat_value::BeatValue;
 use bevy::prelude::*;
 use egui::{ScrollArea, Ui};
 use phichain_chart::beat::Beat;
-use phichain_chart::bpm_list::{BpmList, BpmPoint};
+use phichain_chart::bpm_list::BpmPoint;
 use phichain_chart::id::BpmPointId;
+use phichain_game::bpm::BpmIndex;
 
 pub fn bpm_list_tab(
     In(mut ui): In<Ui>,
     points: Query<(Entity, &BpmPointId, &BpmPoint)>,
     timeline_settings: Res<TimelineSettings>,
     chart_time: Res<ChartTime>,
-    bpm_list: Res<BpmList>,
+    bpm_index: Res<BpmIndex>,
     mut edits: Edits,
 ) {
     let mut points: Vec<_> = points.iter().collect();
@@ -77,7 +78,8 @@ pub fn bpm_list_tab(
         if ui.button(t!("tab.bpm_list.new")).clicked() {
             let (beat, bpm) = match points.last() {
                 Some((_, _, last)) => {
-                    let playhead = timeline_settings.attach(bpm_list.beat_at(chart_time.0).value());
+                    let playhead =
+                        timeline_settings.attach(bpm_index.beat_at(chart_time.0).value());
                     let beat = if playhead < Beat::ZERO
                         || points.iter().any(|(_, _, point)| point.beat == playhead)
                     {
@@ -85,7 +87,7 @@ pub fn bpm_list_tab(
                     } else {
                         playhead
                     };
-                    (beat, bpm_list.bpm_at(bpm_list.time_at(beat)))
+                    (beat, bpm_index.bpm_at(bpm_index.time_at(beat)))
                 }
                 None => (Beat::ONE, 120.0),
             };

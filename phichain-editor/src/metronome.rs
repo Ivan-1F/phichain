@@ -7,7 +7,7 @@ use bevy_kira_audio::prelude::*;
 use bevy_persistent::Persistent;
 use phichain_assets::EditorAudioAssets;
 use phichain_chart::beat;
-use phichain_chart::bpm_list::BpmList;
+use phichain_game::bpm::BpmIndex;
 use phichain_game::GameSet;
 
 #[derive(Resource, Debug, Default)]
@@ -31,7 +31,7 @@ impl Plugin for MetronomePlugin {
 
 fn play_metronome_system(
     time: Res<ChartTime>,
-    bmp_list: Res<BpmList>,
+    bpm_index: Res<BpmIndex>,
     assets: Res<EditorAudioAssets>,
     audio: Res<Audio>,
     settings: Res<Persistent<EditorSettings>>,
@@ -44,7 +44,7 @@ fn play_metronome_system(
     }
 
     let current_time = time.0;
-    let current_beat = bmp_list.beat_at(current_time);
+    let current_beat = bpm_index.beat_at(current_time);
 
     let should_play = match metronome_state.last_beat_played {
         None => true,
@@ -52,7 +52,7 @@ fn play_metronome_system(
     };
 
     if should_play {
-        let beat_time = bmp_list.time_at(beat!(current_beat.beat()));
+        let beat_time = bpm_index.time_at(beat!(current_beat.beat()));
         let time_diff = current_time - beat_time;
 
         // only play if we're close to the beat (within 80ms after the beat)

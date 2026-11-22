@@ -26,7 +26,6 @@ impl BpmPoint {
 }
 
 #[derive(Debug, Clone, Serialize)]
-#[cfg_attr(feature = "bevy", derive(bevy::prelude::Resource))]
 #[serde(transparent)]
 pub struct BpmList(
     pub Vec<BpmPoint>,
@@ -56,6 +55,14 @@ impl BpmList {
         let mut list = Self(points, Vec::new());
         list.compute();
         list
+    }
+
+    pub fn points(&self) -> &[BpmPoint] {
+        &self.0
+    }
+
+    pub fn into_points(self) -> Vec<BpmPoint> {
+        self.0
     }
 
     pub fn single(bpm: f32) -> Self {

@@ -1,3 +1,4 @@
+use crate::bpm::BpmIndex;
 use crate::curve_note_track::CurveNoteTrack;
 use crate::event::Events;
 use crate::line::LineOrder;
@@ -107,7 +108,7 @@ pub struct SerializeLineParam<'w, 's> {
 
 #[derive(SystemParam)]
 pub struct SerializeChartParam<'w, 's> {
-    bpm_list: Res<'w, BpmList>,
+    bpm_index: Res<'w, BpmIndex>,
     offset: Res<'w, Offset>,
     line_query: Query<'w, 's, (Entity, &'static LineOrder), (With<Line>, Without<ChildOf>)>,
 }
@@ -119,8 +120,11 @@ pub fn serialize_chart(
     chart_params: SerializeChartParam,
     line_params: SerializeLineParam,
 ) -> PhichainChart {
-    let mut chart =
-        PhichainChart::new(chart_params.offset.0, chart_params.bpm_list.clone(), vec![]);
+    let mut chart = PhichainChart::new(
+        chart_params.offset.0,
+        BpmList::clone(&chart_params.bpm_index),
+        vec![],
+    );
 
     let lines = chart_params
         .line_query

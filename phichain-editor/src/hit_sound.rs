@@ -2,8 +2,8 @@ use bevy::prelude::*;
 use bevy_kira_audio::prelude::*;
 use bevy_persistent::Persistent;
 use phichain_assets::HitSoundAssets;
-use phichain_chart::bpm_list::BpmList;
 use phichain_chart::note::{Note, NoteKind};
+use phichain_game::bpm::BpmIndex;
 
 use crate::project::project_loaded;
 use crate::settings::EditorSettings;
@@ -25,14 +25,14 @@ fn play_hit_sound_system(
     mut commands: Commands,
     query: Query<(&Note, Entity, Option<&PlayedHitSound>)>,
     time: Res<ChartTime>,
-    bpm_list: Res<BpmList>,
+    bpm_index: Res<BpmIndex>,
     assets: Res<HitSoundAssets>,
     audio: Res<Audio>,
     settings: Res<Persistent<EditorSettings>>,
     paused: Res<Paused>,
 ) {
     for (note, entity, played) in &query {
-        let note_time = bpm_list.time_at(note.beat);
+        let note_time = bpm_index.time_at(note.beat);
         if note_time <= time.0 && time.0 - note_time < 0.05 && played.is_none() && !paused.0 {
             let handle = match note.kind {
                 NoteKind::Tap => assets.tap.clone(),

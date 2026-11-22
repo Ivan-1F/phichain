@@ -1,6 +1,6 @@
+use crate::bpm::BpmIndex;
 use crate::{ChartTime, GameSet};
 use bevy::prelude::*;
-use phichain_chart::bpm_list::BpmList;
 use phichain_chart::note::Note;
 
 pub struct ScorePlugin;
@@ -39,12 +39,12 @@ fn update_score_system(
     mut score: ResMut<GameScore>,
     note_query: Query<&Note>,
     time: Res<ChartTime>,
-    bpm_list: Res<BpmList>,
+    bpm_index: Res<BpmIndex>,
 ) {
     let notes: Vec<_> = note_query.iter().collect();
     score.combo = notes
         .iter()
-        .filter(|note| bpm_list.time_at(note.end_beat()) <= time.0)
+        .filter(|note| bpm_index.time_at(note.end_beat()) <= time.0)
         .collect::<Vec<_>>()
         .len() as u32;
 

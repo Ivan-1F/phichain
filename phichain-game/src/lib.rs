@@ -1,4 +1,5 @@
 pub mod audio;
+pub mod bpm;
 pub mod constants;
 pub mod core;
 pub mod curve_note_track;
@@ -16,6 +17,7 @@ mod speed;
 mod ui;
 pub mod utils;
 
+use crate::bpm::BpmPlugin;
 use crate::core::CoreGamePlugin;
 use crate::curve_note_track::CurveNoteTrackPlugin;
 use crate::event::EventIndexPlugin;
@@ -131,6 +133,7 @@ impl Plugin for GamePlugin {
             .add_message::<SeekRequest>()
             .add_message::<PauseToggleRequest>()
             .add_plugins(NonblockingLoaderPlugin)
+            .add_plugins(BpmPlugin)
             .add_plugins(LinePlugin)
             .add_plugins(EventIndexPlugin)
             .add_plugins(HighlightPlugin)

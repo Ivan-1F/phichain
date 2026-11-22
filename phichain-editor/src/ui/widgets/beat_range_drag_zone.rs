@@ -146,9 +146,10 @@ mod tests {
     use bevy::ecs::system::SystemState;
     use bevy::prelude::*;
     use egui::{Context, Event, Id, Modifiers, PointerButton, Pos2, RawInput, Rect};
-    use phichain_chart::bpm_list::BpmList;
+    use phichain_chart::bpm_list::BpmPoint;
     use phichain_chart::note::NoteKind;
     use phichain_game::audio::AudioDuration;
+    use phichain_game::bpm::BpmPlugin;
     use std::time::Duration;
 
     fn frame(app: &mut App, ctx: &Context, entity: Entity, events: Vec<Event>) -> Rect {
@@ -202,18 +203,18 @@ mod tests {
     #[test]
     fn hold_handles_preview_clamp_and_undo_including_movement_on_release() {
         let mut app = App::new();
-        app.add_plugins((IdIndexPlugin, HistoryPlugin))
+        app.add_plugins((IdIndexPlugin, HistoryPlugin, BpmPlugin))
             .insert_resource(TimelineSettings {
                 zoom: 0.5,
                 ..Default::default()
             })
-            .insert_resource(BpmList::default())
             .insert_resource(ChartTime(0.0))
             .insert_resource(TimelineViewport(bevy::math::Rect::from_corners(
                 Vec2::ZERO,
                 Vec2::new(400.0, 600.0),
             )))
             .insert_resource(AudioDuration(Duration::from_secs(60)));
+        app.world_mut().spawn(BpmPoint::new(Beat::ZERO, 120.0));
         let original = Note::new(
             NoteKind::Hold {
                 hold_beat: Beat::from(2.0),
