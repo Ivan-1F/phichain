@@ -7,10 +7,10 @@ pub struct BpmEditingPlugin;
 
 impl Plugin for BpmEditingPlugin {
     fn build(&self, app: &mut App) {
-        app.add_observer(|_: On<Insert, BpmPoint>, mut commands: Commands| {
+        app.add_observer(|_: On<Insert<BpmPoint>>, mut commands: Commands| {
             commands.queue(rebuild);
         })
-        .add_observer(|_: On<Remove, BpmPoint>, mut commands: Commands| {
+        .add_observer(|_: On<Remove<BpmPoint>>, mut commands: Commands| {
             commands.queue(rebuild);
         });
     }

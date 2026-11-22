@@ -43,7 +43,9 @@ pub fn pending_status_ui(ui: &mut Ui, world: &mut World) {
         Query<(Entity, &PendingOf, &PendingStatus)>,
         Query<&TimelineRect>,
     )> = SystemState::new(world);
-    let (pending, rects) = state.get(world);
+    let Ok((pending, rects)) = state.get(world) else {
+        return;
+    };
     let Some((entity, owner, status)) = pending.iter().next() else {
         return;
     };

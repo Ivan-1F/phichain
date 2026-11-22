@@ -128,7 +128,7 @@ fn handle_push_telemetry_event_system(
             .metadata(event.metadata.clone())
             .extra("session_id", telemetry_manager.uuid)
             .extra("hardware", Hardware::collect())
-            .extra("adapter", Adapter::from(&***adapter_info))
+            .extra("adapter", Adapter::from(&**adapter_info))
             .extra("project", project_info)
             .extra(
                 "performance",

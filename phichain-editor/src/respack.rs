@@ -2,7 +2,8 @@ use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
-use bevy::prelude::*;
+use bevy::log::{error, warn};
+use bevy::prelude::{App, Commands, Event, On, Plugin, Startup, World};
 use bevy_persistent::Persistent;
 use phichain_assets::{
     apply_respack, builtin_respack_dir, load_respack, load_respack_meta, load_respack_preview,

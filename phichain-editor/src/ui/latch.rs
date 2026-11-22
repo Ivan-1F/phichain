@@ -8,7 +8,7 @@
 /// Used for editor preference persistence. Document edits use `Edits` instead.
 pub fn latch<State, F>(
     ui: &mut egui::Ui,
-    id_src: impl std::hash::Hash,
+    id_src: impl egui::AsId,
     state: State,
     f: F,
 ) -> Option<State>

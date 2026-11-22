@@ -19,7 +19,7 @@ impl Plugin for LinePlugin {
     }
 }
 
-fn assign_line_order(event: On<Add, Line>, mut order: ResMut<OrderGen>, mut commands: Commands) {
+fn assign_line_order(event: On<Add<Line>>, mut order: ResMut<OrderGen>, mut commands: Commands) {
     let next = order.0;
     order.0 += 1;
     // A restored or explicitly ordered line keeps its own position.

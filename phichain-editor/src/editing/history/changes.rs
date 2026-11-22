@@ -4,7 +4,7 @@ use bevy::ecs::component::Immutable;
 use bevy::ecs::entity::EntityMapper;
 use bevy::ecs::reflect::{AppTypeRegistry, ReflectComponent};
 use bevy::prelude::*;
-use bevy::reflect::{FromType, GetTypeRegistration, TypePath};
+use bevy::reflect::{CreateTypeData, GetTypeRegistration, TypePath};
 use phichain_chart::event::LineEvent;
 use phichain_chart::note::Note;
 use phichain_game::curve_note_track::CurveNoteTrackTo;
@@ -38,7 +38,7 @@ where
     let old = app.world_mut().resource_mut::<Registry>().types.insert(
         TypeId::of::<T>(),
         TrackedType {
-            component: <ReflectComponent as FromType<T>>::from_type(),
+            component: <ReflectComponent as CreateTypeData<T>>::create_type_data(()),
             identity,
         },
     );
@@ -74,8 +74,8 @@ pub(super) struct PendingChanges {
 }
 
 fn record_add<T: Component + Reflect>(
-    event: On<Add, T>,
-    query: Query<EntityRef>,
+    event: On<Add<T>>,
+    query: Query<EntityRef, Without<Recorder>>,
     registry: Res<Registry>,
     index: Res<IdIndex>,
     mut recorder: ResMut<Recorder>,
@@ -90,8 +90,8 @@ fn record_add<T: Component + Reflect>(
 }
 
 fn record_replace<T: Component + Reflect + Clone>(
-    event: On<Replace, T>,
-    query: Query<EntityRef>,
+    event: On<Discard<T>>,
+    query: Query<EntityRef, Without<Recorder>>,
     registry: Res<Registry>,
     index: Res<IdIndex>,
     mut recorder: ResMut<Recorder>,

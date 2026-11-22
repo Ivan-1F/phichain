@@ -77,7 +77,8 @@ impl Plugin for TimingPlugin {
             .insert_resource(Timing::new())
             .add_systems(
                 PreUpdate,
-                update_time_system.run_if(project_loaded().and(resource_exists::<InstanceHandle>)),
+                update_time_system
+                    .run_if(project_loaded().and_then(resource_exists::<InstanceHandle>)),
             )
             .add_action(
                 "phichain.pause_resume",

@@ -57,6 +57,9 @@ fn show_egui_notifies_system(
     mut toasts: ResMut<ToastsStorage>,
 ) {
     if let Ok(mut ctx) = context.single_mut() {
-        toasts.show(ctx.get_mut())
+        toasts.show(&mut crate::ui::viewport_ui(
+            ctx.get_mut(),
+            "phichain.toasts",
+        ));
     }
 }

@@ -5,6 +5,7 @@ use crate::{ChartTime, PauseToggleRequest, SeekRequest};
 use bevy::picking::Pickable;
 use bevy::prelude::*;
 use bevy::ui::RelativeCursorPosition;
+use phichain_assets::font::CjkRegion;
 use phichain_chart::offset::Offset;
 
 /// Latin text in the Phigros look; other characters fall back to the fonts in `phichain_assets::font`.
@@ -149,7 +150,7 @@ fn update_ui_text_margin_system(
     }
 }
 
-fn setup_combo_ui_system(mut commands: Commands, asset_server: Res<AssetServer>) {
+fn setup_combo_ui_system(mut commands: Commands) {
     commands
         .spawn((
             Node {
@@ -180,11 +181,6 @@ fn setup_combo_ui_system(mut commands: Commands, asset_server: Res<AssetServer>)
                 .with_children(|parent| {
                     parent.spawn((
                         Text::new("COMBO"), // this will be replaced every frame at update_combo_system
-                        TextFont {
-                            font: asset_server.load(LATIN_FONT),
-                            font_size: 20.0,
-                            ..default()
-                        },
                         TextColor::WHITE,
                         ComboText,
                         TextScale(1.0),
@@ -192,11 +188,6 @@ fn setup_combo_ui_system(mut commands: Commands, asset_server: Res<AssetServer>)
 
                     parent.spawn((
                         Text::new("COMBO"),
-                        TextFont {
-                            font: asset_server.load(LATIN_FONT),
-                            font_size: 10.0,
-                            ..default()
-                        },
                         TextColor::WHITE,
                         ComboIndicator,
                         TextScale(0.4),
@@ -210,7 +201,7 @@ fn setup_combo_ui_system(mut commands: Commands, asset_server: Res<AssetServer>)
 #[derive(Component)]
 struct ScoreText;
 
-fn spawn_score_ui_system(mut commands: Commands, asset_server: Res<AssetServer>) {
+fn spawn_score_ui_system(mut commands: Commands) {
     commands
         .spawn((
             Node {
@@ -224,11 +215,6 @@ fn spawn_score_ui_system(mut commands: Commands, asset_server: Res<AssetServer>)
         .with_children(|parent| {
             parent.spawn((
                 Text::new("0000000"),
-                TextFont {
-                    font: asset_server.load(LATIN_FONT),
-                    font_size: 10.0,
-                    ..default()
-                },
                 TextColor::WHITE,
                 ScoreText,
                 TextScale(0.8),
@@ -278,10 +264,23 @@ fn spawn_level_ui_system(mut commands: Commands) {
 
 fn update_text_scale_system(
     scale: Res<BaseTextScale>,
+    region: Res<CjkRegion>,
+    asset_server: Res<AssetServer>,
     mut query: Query<(&mut TextFont, &TextScale)>,
 ) {
+    let mut font = None;
     for (mut text, text_scale) in &mut query {
-        text.font_size = scale.0 * 1.32 * text_scale.0;
+        if region.is_changed() || text.is_added() {
+            text.font = font
+                .get_or_insert_with(|| {
+                    region.game_font(asset_server.load(LATIN_FONT), &asset_server)
+                })
+                .clone();
+        }
+        let size = bevy::text::FontSize::Px(scale.0 * 1.32 * text_scale.0);
+        if text.font_size != size {
+            text.font_size = size;
+        }
     }
 }
 
@@ -323,7 +322,6 @@ fn update_name_system(
     mut commands: Commands,
     mut name_text_query: Query<Entity, With<NameText>>,
     config: Res<GameConfig>,
-    asset_server: Res<AssetServer>,
 ) -> Result {
     let container = name_text_query.single_mut()?;
 
@@ -331,11 +329,6 @@ fn update_name_system(
     commands.entity(container).with_children(|parent| {
         parent.spawn((
             Text::new(config.name.replace(' ', "\u{00A0}")),
-            TextFont {
-                font: asset_server.load(LATIN_FONT),
-                font_size: 10.0,
-                ..default()
-            },
             TextColor::WHITE,
             TextScale(0.5),
         ));
@@ -431,7 +424,7 @@ fn update_progress_bar_system(
 }
 
 fn on_progress_bar_press(
-    event: On<Pointer<Press>>,
+    event: On<PointerPress>,
     query: Query<&RelativeCursorPosition, With<ProgressBar>>,
     audio_duration: Option<Res<AudioDuration>>,
     mut seek: MessageWriter<SeekRequest>,
@@ -446,7 +439,7 @@ fn on_progress_bar_press(
 }
 
 fn on_progress_bar_drag(
-    event: On<Pointer<Drag>>,
+    event: On<PointerDrag>,
     query: Query<&RelativeCursorPosition, With<ProgressBar>>,
     audio_duration: Option<Res<AudioDuration>>,
     mut seek: MessageWriter<SeekRequest>,
@@ -520,7 +513,7 @@ fn update_pause_button_size_system(
     Ok(())
 }
 
-fn on_pause_button_press(event: On<Pointer<Press>>, mut toggle: MessageWriter<PauseToggleRequest>) {
+fn on_pause_button_press(event: On<PointerPress>, mut toggle: MessageWriter<PauseToggleRequest>) {
     if event.button != PointerButton::Primary {
         return;
     }
@@ -555,7 +548,6 @@ fn update_level_system(
     mut commands: Commands,
     mut name_text_query: Query<Entity, With<LevelText>>,
     config: Res<GameConfig>,
-    asset_server: Res<AssetServer>,
 ) -> Result {
     let container = name_text_query.single_mut()?;
 
@@ -563,11 +555,6 @@ fn update_level_system(
     commands.entity(container).with_children(|parent| {
         parent.spawn((
             Text::new(config.level.replace(' ', "\u{00A0}")),
-            TextFont {
-                font: asset_server.load(LATIN_FONT),
-                font_size: 10.0,
-                ..default()
-            },
             TextColor::WHITE,
             TextScale(0.5),
         ));

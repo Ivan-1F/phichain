@@ -56,7 +56,7 @@ impl<T: Component + Clone + PartialEq> ComponentEditor<'_, '_, '_, T> {
     pub fn field<R>(
         &mut self,
         ui: &mut Ui,
-        key: impl Hash,
+        key: impl Hash + std::fmt::Debug,
         label: impl Into<WidgetText>,
         draw: impl FnOnce(&mut FieldUi<'_>, &mut T) -> R,
     ) -> R {
@@ -80,7 +80,7 @@ impl<T: Component + Clone + PartialEq> ComponentEditor<'_, '_, '_, T> {
     pub fn edit<R>(
         &mut self,
         ui: &mut Ui,
-        key: impl Hash,
+        key: impl Hash + std::fmt::Debug,
         draw: impl FnOnce(&mut FieldUi<'_>, &mut T) -> R,
     ) -> InnerResponse<R> {
         let id = ui.id().with((self.entity, key));

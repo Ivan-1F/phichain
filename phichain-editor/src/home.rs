@@ -83,7 +83,8 @@ fn ui_system(world: &mut World) {
         });
     }
 
-    egui::CentralPanel::default().show(ctx, |ui| {
+    let mut viewport = crate::ui::viewport_ui(ctx, "phichain.home");
+    egui::CentralPanel::default().show(&mut viewport, |ui| {
         let frame_time = ui.ctx().input(|i| i.time);
         if frame_time == 0.0 {
             return;

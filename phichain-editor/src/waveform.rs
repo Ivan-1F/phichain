@@ -42,7 +42,9 @@ pub fn poll_waveform_system(mut commands: Commands, pending: Option<ResMut<Pendi
 pub fn draw(ui: &Ui, world: &mut World, rect: Rect) {
     let mut state =
         SystemState::<(TimelineContext, Option<Res<Waveform>>, Res<Offset>)>::new(world);
-    let (ctx, waveform, offset) = state.get(world);
+    let Ok((ctx, waveform, offset)) = state.get(world) else {
+        return;
+    };
     if !ctx.settings.show_waveform || !rect.is_positive() {
         return;
     }
@@ -129,12 +131,16 @@ mod tests {
                 world.insert_resource(AudioDuration(std::time::Duration::from_secs(4)));
                 world.insert_resource(Waveform::new(impulse()));
                 let mut state = SystemState::<TimelineContext>::new(&mut world);
-                let expected_y = state.get(&world).time_to_y(2.0 - offset_ms / 1000.0);
+                let expected_y = state
+                    .get(&world)
+                    .unwrap()
+                    .time_to_y(2.0 - offset_ms / 1000.0);
 
                 let context = egui::Context::default();
-                let output = context.run(egui::RawInput::default(), |context| {
+                let mut output = context.run_ui(egui::RawInput::default(), |context| {
                     egui::CentralPanel::default().show(context, |ui| draw(ui, &mut world, rect));
                 });
+                output.textures_delta.clear();
                 let vertices: Vec<_> = output
                     .shapes
                     .iter()

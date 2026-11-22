@@ -176,7 +176,10 @@ fn action_panel_ui_system(
                                 let id = entry.id.clone();
 
                                 if let Some(node) = ui_state.state.find_tab(&id) {
-                                    ui_state.state.set_active_tab(node);
+                                    ui_state
+                                        .state
+                                        .set_active_tab(node)
+                                        .expect("tab just found in dock state");
                                 } else {
                                     ui_state.state.add_window(vec![id]);
                                 }
@@ -229,7 +232,10 @@ fn action_panel_ui_system(
                                 let id = entry.id.clone();
 
                                 if let Some(node) = ui_state.state.find_tab(&id) {
-                                    ui_state.state.set_active_tab(node);
+                                    ui_state
+                                        .state
+                                        .set_active_tab(node)
+                                        .expect("tab just found in dock state");
                                 } else {
                                     ui_state.state.add_window(vec![id]);
                                 }

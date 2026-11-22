@@ -7,6 +7,8 @@ use crate::utils;
 use crate::utils::convert::BevyEguiConvert;
 use bevy::camera::Viewport;
 use bevy::prelude::*;
+use bevy::window::PrimaryWindow;
+use bevy_egui::{EguiContext, PrimaryEguiContext};
 use bevy_persistent::Persistent;
 use egui::Ui;
 
@@ -51,8 +53,8 @@ pub struct GameCamera;
 
 pub fn update_game_camera_viewport_system(
     mut query: Query<&mut Camera, With<GameCamera>>,
-    window_query: Query<&Window>,
-    egui_settings: Query<&bevy_egui::EguiContextSettings>,
+    window_query: Query<&Window, With<PrimaryWindow>>,
+    egui_context: Query<&EguiContext, With<PrimaryEguiContext>>,
     game_viewport: Res<GameViewport>,
 ) -> Result {
     let mut game_camera = query.single_mut()?;
@@ -60,7 +62,7 @@ pub fn update_game_camera_viewport_system(
         return Ok(());
     };
 
-    let scale_factor = window.scale_factor() * egui_settings.single()?.scale_factor;
+    let scale_factor = egui_context.single()?.get().pixels_per_point();
     let viewport_pos = game_viewport.0.min * scale_factor;
     let viewport_size = game_viewport.0.size() * scale_factor;
 
@@ -68,8 +70,8 @@ pub fn update_game_camera_viewport_system(
         || viewport_pos.y < 0.0
         || viewport_size.x <= 0.0
         || viewport_size.y <= 0.0
-        || viewport_pos.x + viewport_size.x > window.width() * scale_factor
-        || viewport_pos.y + viewport_size.y > window.height() * scale_factor
+        || viewport_pos.x + viewport_size.x > window.physical_width() as f32
+        || viewport_pos.y + viewport_size.y > window.physical_height() as f32
     {
         game_camera.viewport = None;
         return Ok(());

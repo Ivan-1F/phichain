@@ -34,16 +34,16 @@ impl Plugin for AudioPlugin {
                 )
                     .run_if(
                         project_loaded()
-                            .and(resource_exists::<InstanceHandle>)
-                            .and(resource_exists::<AudioDuration>),
+                            .and_then(resource_exists::<InstanceHandle>)
+                            .and_then(resource_exists::<AudioDuration>),
                     ),
             )
             .add_systems(
                 Last,
                 sync_playback_state_system.run_if(
                     project_loaded()
-                        .and(resource_exists::<InstanceHandle>)
-                        .and(resource_exists::<AudioDuration>),
+                        .and_then(resource_exists::<InstanceHandle>)
+                        .and_then(resource_exists::<AudioDuration>),
                 ),
             )
             .add_observer(pause_observer)
@@ -94,7 +94,7 @@ fn sync_playback_state_system(
         (false, PlaybackState::Paused { .. } | PlaybackState::Pausing { .. }) => false,
         _ => return,
     };
-    let Some(instance) = audio_instances.get_mut(&handle.0) else {
+    let Some(mut instance) = audio_instances.get_mut(&handle.0) else {
         return;
     };
     if should_pause {
@@ -128,7 +128,7 @@ fn update_seek_system(
     if (!paused.0 || !settings.general.timeline_smooth_seeking) && seek_delta_time.0.abs() > 0.0 {
         let final_time = (timing.now() + seek_delta_time.0).clamp(0.0, max_time);
         timing.seek_to(final_time);
-        if let Some(instance) = audio_instances.get_mut(&handle.0) {
+        if let Some(mut instance) = audio_instances.get_mut(&handle.0) {
             instance.seek_to(final_time as f64);
         }
         seek_delta_time.0 = 0.0;
@@ -159,7 +159,7 @@ fn handle_seek_to_system(
 ) {
     let max_time = audio_duration.0.as_secs_f32();
 
-    if let Some(instance) = audio_instances.get_mut(&handle.0) {
+    if let Some(mut instance) = audio_instances.get_mut(&handle.0) {
         for event in events.read() {
             let target = event.0.clamp(0.0, max_time);
             instance.seek_to(target.into());
@@ -176,7 +176,7 @@ fn update_volume_system(
     mut audio_instances: ResMut<Assets<AudioInstance>>,
     settings: Res<Persistent<EditorSettings>>,
 ) {
-    if let Some(instance) = audio_instances.get_mut(&handle.0) {
+    if let Some(mut instance) = audio_instances.get_mut(&handle.0) {
         instance.set_decibels(
             crate::utils::audio::amplitude_to_db(settings.audio.music_volume),
             AudioTween::default(),
@@ -189,7 +189,7 @@ fn update_playback_rate_system(
     mut audio_instances: ResMut<Assets<AudioInstance>>,
     settings: Res<Persistent<EditorSettings>>,
 ) {
-    if let Some(instance) = audio_instances.get_mut(&handle.0) {
+    if let Some(mut instance) = audio_instances.get_mut(&handle.0) {
         instance.set_playback_rate(settings.audio.playback_rate as f64, AudioTween::default());
     }
 }

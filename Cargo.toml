@@ -39,7 +39,7 @@ incremental = true
 debug = "line-tables-only"
 
 [workspace.dependencies]
-bevy = { version = "0.18.1", default-features = false, features = [
+bevy = { version = "0.20.1", default-features = false, features = [
     "bevy_asset",
     "bevy_camera",
     "bevy_color",
@@ -53,7 +53,6 @@ bevy = { version = "0.18.1", default-features = false, features = [
     "bevy_picking",
     "bevy_post_process",
     "bevy_render",
-    "bevy_scene",
     "bevy_shader",
     "bevy_sprite",
     "bevy_sprite_render",
@@ -64,6 +63,7 @@ bevy = { version = "0.18.1", default-features = false, features = [
     "bevy_window",
     "bevy_winit",
     "reflect_auto_register",
+    "complex_script_segmentation",
     "custom_cursor",
     "default_font",
     "hdr",
@@ -77,10 +77,10 @@ bevy = { version = "0.18.1", default-features = false, features = [
     "webgl2",
     "x11",
 ] }
-bevy_kira_audio = { version = "0.25.0", features = [
+bevy_kira_audio = { version = "0.27.1", features = [
     "mp3",
     "ogg",
     "flac",
     "wav",
 ] }
-bevy_prototype_lyon = "0.16.0"
+bevy_prototype_lyon = "0.18.0"

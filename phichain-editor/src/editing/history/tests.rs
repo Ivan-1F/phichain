@@ -441,7 +441,7 @@ fn lifecycle_observer_commands_belong_to_the_edit_that_triggered_them() {
     #[derive(Component)]
     struct Mirror;
     app.add_observer(
-        |event: On<Add, Mirror>, query: Query<&Note>, mut commands: Commands| {
+        |event: On<Add<Mirror>>, query: Query<&Note>, mut commands: Commands| {
             let note = *query.get(event.entity).unwrap();
             commands
                 .entity(event.entity)

@@ -368,7 +368,9 @@ pub mod common {
 
     pub fn beat_line_ui(ui: &mut Ui, world: &mut World) {
         let mut state: SystemState<TimelineContext> = SystemState::new(world);
-        let ctx = state.get_mut(world);
+        let Ok(ctx) = state.get_mut(world) else {
+            return;
+        };
         let denom = ctx.settings.density;
         // labels sit above their lines, so lines just below the viewport can still show one
         let lines =
@@ -400,7 +402,9 @@ pub mod common {
     /// Highlight the beat line under the cursor and show its full beat
     pub fn cursor_beat_ui(ui: &mut Ui, world: &mut World) {
         let mut state: SystemState<TimelineContext> = SystemState::new(world);
-        let ctx = state.get_mut(world);
+        let Ok(ctx) = state.get_mut(world) else {
+            return;
+        };
         let viewport = ctx.viewport.0.into_egui();
         let Some(pos) = ui.ctx().pointer_hover_pos() else {
             return;
@@ -450,7 +454,9 @@ pub mod common {
 
     pub fn indicator_ui(ui: &mut Ui, world: &mut World) {
         let mut state: SystemState<TimelineContext> = SystemState::new(world);
-        let ctx = state.get_mut(world);
+        let Ok(ctx) = state.get_mut(world) else {
+            return;
+        };
         ui.painter().rect_filled(
             egui::Rect::from_center_size(
                 egui::Pos2::new(
@@ -466,7 +472,9 @@ pub mod common {
 
     pub fn bpm_change_ui(ui: &mut Ui, world: &mut World) {
         let mut state: SystemState<(TimelineContext, Res<BpmList>)> = SystemState::new(world);
-        let (ctx, bpm_list) = state.get_mut(world);
+        let Ok((ctx, bpm_list)) = state.get_mut(world) else {
+            return;
+        };
         for point in &bpm_list.0 {
             let y = ctx.time_to_y(bpm_list.time_at(point.beat));
 

@@ -9,7 +9,7 @@ pub fn mute_keyboard_for_bevy_when_egui_wants_system(
     mut keyboard: ResMut<ButtonInput<KeyCode>>,
 ) -> Result {
     let ctx = contexts.ctx_mut()?;
-    if ctx.wants_keyboard_input() {
+    if ctx.egui_wants_keyboard_input() {
         let modifiers = [
             KeyCode::SuperLeft,
             KeyCode::SuperRight,

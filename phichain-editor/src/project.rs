@@ -1,5 +1,10 @@
 use anyhow::Context;
-use bevy::prelude::*;
+use bevy::log::warn;
+use bevy::prelude::{
+    resource_exists, App, Assets, ChildOf, Commands, Entity, Image, IntoScheduleConfigs,
+    IntoSystem, KeyCode, Message, MessageReader, MessageWriter, Mut, On, Plugin, PreUpdate, Res,
+    ResMut, Result, SystemCondition, Update, With, Without, World,
+};
 
 use crate::action::ActionRegistrationExt;
 use crate::editing::history::EditorHistory;
@@ -25,7 +30,7 @@ use std::path::PathBuf;
 
 /// A [SystemCondition] represents the project is loaded
 pub fn project_loaded() -> impl SystemCondition<()> {
-    resource_exists::<Project>.and(|| true)
+    IntoSystem::into_system(resource_exists::<Project>)
 }
 
 /// A [SystemCondition] represents the project is not loaded
@@ -248,8 +253,8 @@ pub struct UnloadProject;
 fn unload_project_system(
     world: &mut World,
     params: &mut SystemState<MessageReader<UnloadProject>>,
-) {
-    let mut events = params.get_mut(world);
+) -> Result {
+    let mut events = params.get_mut(world)?;
     if !events.is_empty() {
         events.clear();
 
@@ -308,6 +313,7 @@ fn unload_project_system(
         world.resource_mut::<ChartTime>().0 = 0.0;
         world.resource_mut::<Timing>().seek_to(0.0);
     }
+    Ok(())
 }
 
 /// Create a new empty project

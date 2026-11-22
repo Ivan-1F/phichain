@@ -12,6 +12,50 @@ use phichain_chart::{bpm_list::BpmList, offset::Offset};
 use phichain_game::audio::AudioDuration;
 use std::time::Duration;
 
+#[test]
+fn timeline_takes_unsmoothed_wheel_events_once_and_keeps_horizontal_input() {
+    let ctx = Context::default();
+    let wheel = |unit, x, y, modifiers| Event::MouseWheel {
+        unit,
+        delta: egui::vec2(x, y),
+        phase: TouchPhase::Move,
+        modifiers,
+    };
+    ctx.run_ui(
+        RawInput {
+            events: vec![
+                Event::ModifiersChanged(Modifiers::COMMAND),
+                wheel(MouseWheelUnit::Line, 0.0, 2.0, Modifiers::COMMAND),
+                wheel(MouseWheelUnit::Point, 3.0, 5.0, Modifiers::COMMAND),
+                wheel(MouseWheelUnit::Point, 0.0, 7.0, Modifiers::SHIFT),
+            ],
+            ..Default::default()
+        },
+        |ui| {
+            let line_scroll_speed = ui
+                .ctx()
+                .options(|options| options.input_options.line_scroll_speed);
+            assert_eq!(
+                take_timeline_scroll(ui),
+                (2.0 * line_scroll_speed + 5.0, true)
+            );
+            assert_eq!(take_timeline_scroll(ui), (0.0, true));
+            let remaining = ui.input(|input| {
+                input
+                    .events
+                    .iter()
+                    .filter_map(|event| match event {
+                        Event::MouseWheel { delta, .. } => Some(*delta),
+                        _ => None,
+                    })
+                    .collect::<Vec<_>>()
+            });
+            assert_eq!(remaining, [egui::vec2(3.0, 0.0), egui::vec2(0.0, 7.0)]);
+        },
+    )
+    .drop_without_applying_deltas();
+}
+
 fn world_with_badges() -> World {
     let mut app = App::new();
     app.add_timeline_kind(
@@ -46,7 +90,7 @@ fn world_with_badges() -> World {
 }
 
 fn render(world: &mut World, ctx: &Context, events: Vec<Event>) -> egui::FullOutput {
-    ctx.run(
+    let mut output = ctx.run_ui(
         RawInput {
             screen_rect: Some(Rect::from_min_size(Pos2::ZERO, egui::vec2(600.0, 400.0))),
             events,
@@ -63,7 +107,9 @@ fn render(world: &mut World, ctx: &Context, events: Vec<Event>) -> egui::FullOut
                 timeline_tab(In(ui.new_child(egui::UiBuilder::new())), world);
             });
         },
-    )
+    );
+    output.textures_delta.clear();
+    output
 }
 
 fn frame(world: &mut World, ctx: &Context, events: Vec<Event>) -> Vec<(String, Pos2)> {
@@ -276,6 +322,6 @@ fn expanded_badge_has_a_continuous_background_and_two_dividers() {
     );
     assert!(output.shapes.iter().any(|shape| matches!(
         &shape.shape,
-        egui::Shape::Rect(rect) if rect.rect == expected && rect.fill == ctx.style().visuals.widgets.inactive.weak_bg_fill
+        egui::Shape::Rect(rect) if rect.rect == expected && rect.fill == ctx.global_style().visuals.widgets.inactive.weak_bg_fill
     )));
 }

@@ -12,6 +12,7 @@ use bevy::input::mouse::MouseButtonInput;
 use bevy::input::ButtonState;
 use bevy::prelude::*;
 use bevy::render::view::screenshot::{Screenshot, ScreenshotCaptured};
+use bevy::text::FontSource;
 use bevy::window::{CursorLeft, CursorMoved, PrimaryWindow};
 use bevy_egui::{egui, EguiContext, EguiOutput, PrimaryEguiContext};
 use image::RgbImage;
@@ -311,12 +312,19 @@ pub fn drive_system(
         return;
     }
     // text drawn before its font loads would be captured in another font; fonts bundled by Bevy are always loaded
-    let font_loading = texts.iter().any(|text| {
-        matches!(
-            asset_server.get_load_state(&text.font),
-            Some(LoadState::NotLoaded | LoadState::Loading)
-        )
-    });
+    let font_loading = texts
+        .iter()
+        .flat_map(|text| text.font.flatten())
+        .any(|font| {
+            if let FontSource::Handle(handle) = font {
+                matches!(
+                    asset_server.get_load_state(handle),
+                    Some(LoadState::NotLoaded | LoadState::Loading)
+                )
+            } else {
+                false
+            }
+        });
     if font_loading {
         return;
     }
@@ -500,7 +508,7 @@ pub fn drive_system(
 
 /// Frames from a press until the UI has responded: the release, then egui's animations such as a dialog fading in
 fn response_frames(context: &egui::Context) -> u32 {
-    let animation = context.style().animation_time as f64 * FPS;
+    let animation = context.global_style().animation_time as f64 * FPS;
     // past float error, so 1/12 of a second is 5 frames rather than 6
     1 + (animation - 1e-3).ceil() as u32
 }

@@ -129,7 +129,9 @@ impl ActionRegistrationExt for App {
 
 fn handle_action_hotkey_system(world: &mut World) {
     let mut state: SystemState<(HotkeyContext, Res<ActionRegistry>)> = SystemState::new(world);
-    let (hotkey, registry) = state.get_mut(world);
+    let Ok((hotkey, registry)) = state.get_mut(world) else {
+        return;
+    };
     let mut actions_to_run = vec![];
 
     for (id, _) in registry.0.iter().filter(|(_, action)| action.enable_hotkey) {

@@ -27,7 +27,7 @@ struct NotesByBeat {
 
 // notes are immutable, so every change goes through these two triggers
 
-fn index_note(trigger: On<Insert, Note>, notes: Query<&Note>, mut index: ResMut<NotesByBeat>) {
+fn index_note(trigger: On<Insert<Note>>, notes: Query<&Note>, mut index: ResMut<NotesByBeat>) {
     let Ok(note) = notes.get(trigger.entity) else {
         return;
     };
@@ -36,7 +36,7 @@ fn index_note(trigger: On<Insert, Note>, notes: Query<&Note>, mut index: ResMut<
     index.dirty.insert(beat);
 }
 
-fn unindex_note(trigger: On<Replace, Note>, notes: Query<&Note>, mut index: ResMut<NotesByBeat>) {
+fn unindex_note(trigger: On<Discard<Note>>, notes: Query<&Note>, mut index: ResMut<NotesByBeat>) {
     let Ok(note) = notes.get(trigger.entity) else {
         return;
     };

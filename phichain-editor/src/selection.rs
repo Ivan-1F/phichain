@@ -3,7 +3,6 @@ use crate::hotkey::modifier::Modifier;
 use crate::hotkey::Hotkey;
 use crate::project::project_loaded;
 use crate::utils::compat::ControlKeyExt;
-use anyhow::Context;
 use bevy::prelude::*;
 use phichain_chart::line::Line;
 use phichain_game::curve_note_track::CurveNote;
@@ -99,7 +98,7 @@ impl Plugin for SelectionPlugin {
     }
 }
 
-fn line_removed(_: On<Remove, Line>, mut commands: Commands) {
+fn line_removed(_: On<Remove<Line>>, mut commands: Commands) {
     commands.queue(|world: &mut World| {
         let Some(selected) = world.get_resource::<SelectedLine>() else {
             return;

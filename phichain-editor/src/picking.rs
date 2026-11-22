@@ -13,7 +13,7 @@ impl Plugin for PickingPlugin {
 }
 
 fn on_click_note(
-    mut click: On<Pointer<Click>>,
+    mut click: On<PointerClick>,
     note_query: Query<(), With<Note>>,
     mut select: MessageWriter<Select>,
 ) {
@@ -27,7 +27,7 @@ fn on_click_note(
 }
 
 fn on_click_line(
-    click: On<Pointer<Click>>,
+    click: On<PointerClick>,
     line_query: Query<&LineOpacity, With<Line>>,
     selected_line: Option<ResMut<SelectedLine>>,
 ) {

@@ -121,7 +121,7 @@ impl Plugin for AssetsPlugin {
     fn build(&self, app: &mut App) {
         load_builtin(app.world_mut())
             .unwrap_or_else(|err| abort_broken_install("built-in resource pack", err));
-        font::plugin(app);
+        app.init_resource::<font::CjkRegion>();
 
         #[cfg(feature = "egui")]
         app.add_systems(bevy_egui::EguiPrimaryContextPass, setup_egui_images_system);
@@ -331,17 +331,18 @@ fn build_hit_sound_assets(
 }
 
 fn decode_audio(data: Vec<u8>) -> anyhow::Result<AudioSource> {
-    use anyhow::Context;
-    let sound = StaticSoundData::from_cursor(std::io::Cursor::new(data))
-        .context("failed to decode audio")?;
+    let sound = anyhow::Context::context(
+        StaticSoundData::from_cursor(std::io::Cursor::new(data)),
+        "failed to decode audio",
+    )?;
     Ok(AudioSource { sound })
 }
 
 fn load_editor_audio(world: &mut World) -> anyhow::Result<()> {
-    use anyhow::Context;
     let path = editor_audio_dir().join("metronome.wav");
-    let bytes =
-        std::fs::read(&path).with_context(|| format!("failed to read {}", path.display()))?;
+    let bytes = anyhow::Context::with_context(std::fs::read(&path), || {
+        format!("failed to read {}", path.display())
+    })?;
     let source = decode_audio(bytes)?;
     let handle = world.resource_mut::<Assets<AudioSource>>().add(source);
     world.insert_resource(EditorAudioAssets { metronome: handle });

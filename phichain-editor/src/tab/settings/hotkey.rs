@@ -22,7 +22,9 @@ impl SettingCategory for Hotkey {
 
     fn ui(&self, ui: &mut Ui, _: &mut EditorSettings, world: &mut World) -> bool {
         let mut state: SystemState<(HotkeyContext, Res<ActionRegistry>)> = SystemState::new(world);
-        let (mut ctx, actions) = state.get_mut(world);
+        let Ok((mut ctx, actions)) = state.get_mut(world) else {
+            return false;
+        };
 
         let mut despawn = None::<Entity>;
         let mut spawn = None::<Identifier>;

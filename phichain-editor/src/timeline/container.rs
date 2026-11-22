@@ -81,7 +81,9 @@ impl TimelineLayout<'_, '_> {
 /// All the timelines from left to right
 pub fn laid_out_timelines(world: &mut World) -> Vec<LaidOutTimeline> {
     let mut state: SystemState<TimelineLayout> = SystemState::new(world);
-    state.get(world).timelines().collect()
+    state
+        .get(world)
+        .map_or_else(|_| Vec::new(), |layout| layout.timelines().collect())
 }
 
 /// Split the timeline viewport between all the timelines in proportion to their weights
@@ -266,7 +268,7 @@ mod tests {
         layout_timelines(&mut world);
         let timelines = ordered_timelines(&mut world);
         let mut state: SystemState<TimelineLayout> = SystemState::new(&mut world);
-        let layout = state.get(&world);
+        let layout = state.get(&world).unwrap();
 
         let at = |x: f32| layout.at(egui::pos2(x, 50.0)).map(|item| item.timeline);
         assert_eq!(at(50.0), Some(timelines[0]));

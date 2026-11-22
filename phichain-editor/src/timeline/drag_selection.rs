@@ -29,7 +29,7 @@ pub fn timeline_drag_selection(ui: &mut Ui, world: &mut World) -> Result {
         ResMut<TimelineDragSelection>,
         Query<&Window>,
     )> = SystemState::new(world);
-    let (ctx, mut selection, window_query) = state.get_mut(world);
+    let (ctx, mut selection, window_query) = state.get_mut(world)?;
     let viewport = ctx.viewport.0;
     let window = window_query.single()?;
     let Some(cursor_position) = window.cursor_position() else {
@@ -70,7 +70,7 @@ pub fn timeline_drag_selection(ui: &mut Ui, world: &mut World) -> Result {
                     all.extend(selected);
                 }
                 let mut state: SystemState<MessageWriter<Select>> = SystemState::new(world);
-                let mut select_events = state.get_mut(world);
+                let mut select_events = state.get_mut(world)?;
                 select_events.write(Select(all));
             }
         }
@@ -83,7 +83,9 @@ pub fn timeline_drag_selection(ui: &mut Ui, world: &mut World) -> Result {
 pub fn drag_selection_marquee_ui(ui: &mut Ui, world: &mut World) {
     let mut state: SystemState<(TimelineContext, Res<TimelineDragSelection>)> =
         SystemState::new(world);
-    let (ctx, selection) = state.get_mut(world);
+    let Ok((ctx, selection)) = state.get_mut(world) else {
+        return;
+    };
     let viewport = ctx.viewport.0;
 
     if let Some((start, now)) = selection.0 {

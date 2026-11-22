@@ -1,20 +1,20 @@
-use egui::{CentralPanel, Color32, Context, CornerRadius, Frame, Margin, Response, Stroke};
+use egui::{CentralPanel, Color32, CornerRadius, Frame, Margin, Response, Stroke, Ui};
 use egui_dock::{DockArea, DockState, Style, TabInteractionStyle, TabViewer};
 
 pub(super) fn show_dock_area<Tab>(
-    ctx: &Context,
+    ui: &mut Ui,
     state: &mut DockState<Tab>,
     viewer: &mut impl TabViewer<Tab = Tab>,
 ) {
     // Capture content padding before removing the floating window's outer padding.
-    let style = dock_style(&ctx.style());
+    let style = dock_style(ui.style());
     CentralPanel::default()
         .frame(
-            Frame::central_panel(&ctx.style())
+            Frame::central_panel(ui.style())
                 .inner_margin(0)
                 .fill(Color32::TRANSPARENT),
         )
-        .show(ctx, |ui| {
+        .show(ui, |ui| {
             // egui_dock builds its window frames from this Ui's style. Keep the
             // override local so dialogs and tab contents retain their own spacing.
             ui.style_mut().spacing.window_margin = Margin::ZERO;
@@ -79,7 +79,7 @@ fn dock_style(egui_style: &egui::Style) -> Style {
 }
 
 pub(super) fn paint_active_tab(response: &Response) {
-    let style = response.ctx.style();
+    let style = response.ctx.global_style();
     let visuals = &style.visuals;
     let accent = visuals
         .selection

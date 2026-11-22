@@ -9,6 +9,16 @@ pub mod latch;
 pub mod sides;
 pub mod widgets;
 
+pub fn viewport_ui(ctx: &egui::Context, id: &'static str) -> egui::Ui {
+    egui::Ui::new(
+        ctx.clone(),
+        egui::Id::new((ctx.viewport_id(), id)),
+        egui::UiBuilder::new()
+            .layer_id(egui::LayerId::background())
+            .max_rect(ctx.viewport_rect()),
+    )
+}
+
 pub struct UiPlugin;
 
 impl Plugin for UiPlugin {

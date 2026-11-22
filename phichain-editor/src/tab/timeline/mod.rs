@@ -3,7 +3,7 @@ mod tests;
 
 use bevy::prelude::*;
 use bevy_persistent::Persistent;
-use egui::Ui;
+use egui::{Event, MouseWheelUnit, TouchPhase, Ui};
 
 use crate::settings::EditorSettings;
 use crate::timeline::container::{laid_out_timelines, layout_timelines};
@@ -38,16 +38,7 @@ pub fn timeline_tab(In(mut ui): In<Ui>, world: &mut World) {
 
     let is_hovering = ui.rect_contains_pointer(clip_rect);
     if is_hovering {
-        let (scroll_delta, is_command_pressed) = ui.ctx().input_mut(|input| {
-            // using `raw_scroll_delta` since we handle smoothing ourselves
-            let delta = input.raw_scroll_delta.y;
-            // clear scroll delta to prevent other components from processing it
-            input.raw_scroll_delta.y = 0.0;
-
-            // `command` is Ctrl on Windows/Linux, Command on macOS
-            let command_pressed = input.modifiers.command;
-            (delta, command_pressed)
-        });
+        let (scroll_delta, is_command_pressed) = take_timeline_scroll(&ui);
 
         if scroll_delta != 0.0 {
             if is_command_pressed {
@@ -97,6 +88,45 @@ pub fn timeline_tab(In(mut ui): In<Ui>, world: &mut World) {
     pending_status_ui(&mut ui, world);
     timeline::common::separator_ui(&mut ui, world);
     timeline::drag_selection::drag_selection_marquee_ui(&mut ui, world);
+}
+
+fn take_timeline_scroll(ui: &Ui) -> (f32, bool) {
+    let options = ui.ctx().options(|options| options.input_options);
+    ui.input_mut(|input| {
+        let page_height = input.viewport_rect().height();
+        let mut vertical_scroll = 0.0;
+        // Use unsmoothed wheel input. Playback and timeline zoom handle their own pacing.
+        input.events.retain_mut(|event| {
+            let Event::MouseWheel {
+                unit,
+                delta,
+                phase: TouchPhase::Move,
+                modifiers,
+            } = event
+            else {
+                return true;
+            };
+            let horizontal = modifiers.matches_any(options.horizontal_scroll_modifier);
+            let vertical = modifiers.matches_any(options.vertical_scroll_modifier);
+            if horizontal && !vertical {
+                return true;
+            }
+            let multiplier = match unit {
+                MouseWheelUnit::Point => 1.0,
+                MouseWheelUnit::Line => options.line_scroll_speed,
+                MouseWheelUnit::Page => page_height,
+            };
+            vertical_scroll += multiplier * delta.y;
+            delta.y = 0.0;
+            if vertical && !horizontal {
+                vertical_scroll += multiplier * delta.x;
+                delta.x = 0.0;
+            }
+            delta.x != 0.0
+        });
+        input.smooth_scroll_delta.y = 0.0;
+        (vertical_scroll, input.modifiers.command)
+    })
 }
 
 #[derive(Resource, Debug)]

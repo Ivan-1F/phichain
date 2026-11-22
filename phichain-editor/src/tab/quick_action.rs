@@ -19,8 +19,11 @@ pub fn quick_action(ui: &mut Ui, world: &mut World) {
         MessageWriter<SeekTo>,
     )> = SystemState::new(world);
 
-    let (mut editor_settings, mut toasts, timing, bpm_list, duration, mut events) =
-        state.get_mut(world);
+    let Ok((mut editor_settings, mut toasts, timing, bpm_list, duration, mut events)) =
+        state.get_mut(world)
+    else {
+        return;
+    };
 
     ui.horizontal(|ui| {
         let label = ui.label(t!("tab.settings.category.audio.playback_rate.label"));

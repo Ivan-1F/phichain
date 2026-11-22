@@ -88,7 +88,6 @@ use bevy::diagnostic::FrameTimeDiagnosticsPlugin;
 use bevy::log::LogPlugin;
 use bevy::prelude::*;
 use bevy::render::RenderPlugin;
-use bevy_egui::egui::{Color32, Frame};
 use bevy_egui::{
     EguiContext, EguiGlobalSettings, EguiPlugin, EguiPrimaryContextPass, PrimaryEguiContext,
 };
@@ -232,7 +231,7 @@ fn sync_fonts_system(
     let ctx = contexts.ctx_mut()?;
     ctx.set_fonts(fonts);
     // egui centers a row's controls only when none is taller than this
-    ctx.style_mut(|style| style.spacing.interact_size.y = 20.0);
+    ctx.global_style_mut(|style| style.spacing.interact_size.y = 20.0);
     region.set_if_neq(current);
     *applied = Some(current);
     Ok(())
@@ -251,7 +250,8 @@ fn ui_system(world: &mut World) {
     let fps_display = world.resource::<FpsDisplay>();
     let fps = fps_display.displayed_fps;
 
-    egui::TopBottomPanel::top("phichain.MenuBar").show(ctx, |ui| {
+    let mut viewport = ui::viewport_ui(ctx, "phichain.editor");
+    egui::Panel::top("phichain.MenuBar").show(&mut viewport, |ui| {
         egui::MenuBar::new().ui(ui, |ui| {
             ui.menu_button(t!("menu_bar.file.title"), |ui| {
                 if ui.button(t!("menu_bar.file.save")).clicked() {
@@ -341,7 +341,7 @@ fn ui_system(world: &mut World) {
         .collect();
     let selected_events = selected_events.len();
 
-    egui::TopBottomPanel::bottom("phichain.StatusBar").show(ctx, |ui| {
+    egui::Panel::bottom("phichain.StatusBar").show(&mut viewport, |ui| {
         ui.horizontal(|ui| {
             ui.label(format!("Phichain v{}", env!("CARGO_PKG_VERSION")));
 
@@ -365,18 +365,11 @@ fn ui_system(world: &mut World) {
         });
     });
 
-    egui::CentralPanel::default()
-        .frame(Frame {
-            fill: Color32::TRANSPARENT,
-            ..default()
-        })
-        .show(ctx, |_ui| {
-            world.resource_scope(|world: &mut World, mut registry: Mut<TabRegistry>| {
-                world.resource_scope(|world: &mut World, mut ui_state: Mut<UiState>| {
-                    ui_state.ui(world, &mut registry, &mut ctx.clone());
-                });
-            });
+    world.resource_scope(|world: &mut World, mut registry: Mut<TabRegistry>| {
+        world.resource_scope(|world: &mut World, mut ui_state: Mut<UiState>| {
+            ui_state.ui(world, &mut registry, &mut viewport);
         });
+    });
 }
 
 fn setup_system(mut commands: Commands) {

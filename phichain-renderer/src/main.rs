@@ -137,7 +137,7 @@ fn setup(
     });
     telemetry.set_hardware(phichain_telemetry::hardware::Hardware::collect());
     if let Some(info) = adapter_info {
-        telemetry.set_adapter(phichain_telemetry::adapter::Adapter::from(&***info));
+        telemetry.set_adapter(phichain_telemetry::adapter::Adapter::from(&**info));
     }
 
     // Offscreen GPU texture the camera renders into; Readback copies it out each frame.

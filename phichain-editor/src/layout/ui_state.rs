@@ -51,7 +51,7 @@ impl Default for UiState {
 }
 
 impl UiState {
-    pub fn ui(&mut self, world: &mut World, registry: &mut TabRegistry, ctx: &mut egui::Context) {
+    pub fn ui(&mut self, world: &mut World, registry: &mut TabRegistry, ui: &mut egui::Ui) {
         let mut tab_viewer = TabViewer {
             world,
             registry,
@@ -63,12 +63,16 @@ impl UiState {
                 .collect(),
         };
 
-        show_dock_area(ctx, &mut self.state, &mut tab_viewer);
+        show_dock_area(ui, &mut self.state, &mut tab_viewer);
     }
 }
 
 impl egui_dock::TabViewer for TabViewer<'_> {
     type Tab = Identifier;
+
+    fn id(&mut self, tab: &mut Self::Tab) -> egui::Id {
+        egui::Id::new(tab)
+    }
 
     fn title(&mut self, tab: &mut Self::Tab) -> egui::WidgetText {
         t!(format!("tab.{tab}.title").as_str()).into()

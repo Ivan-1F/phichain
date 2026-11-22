@@ -19,7 +19,7 @@ fn fixture() -> (App, Context, Entity) {
 
 fn frame(app: &mut App, ctx: &Context, entity: Entity, events: Vec<Event>, visible: bool) -> Rect {
     let mut rect = Rect::NOTHING;
-    let _ = ctx.run(
+    ctx.run_ui(
         RawInput {
             screen_rect: Some(Rect::from_min_size(Pos2::ZERO, egui::vec2(400.0, 200.0))),
             events,
@@ -30,7 +30,7 @@ fn frame(app: &mut App, ctx: &Context, entity: Entity, events: Vec<Event>, visib
                 if visible {
                     let note = *app.world().get::<Note>(entity).unwrap();
                     let mut state: SystemState<Edits> = SystemState::new(app.world_mut());
-                    let mut edits = state.get_mut(app.world_mut());
+                    let mut edits = state.get_mut(app.world_mut()).unwrap();
                     rect = edits
                         .component(entity, &note, "edit x")
                         .field(ui, "x", "X", |ui, note| {
@@ -41,7 +41,8 @@ fn frame(app: &mut App, ctx: &Context, entity: Entity, events: Vec<Event>, visib
                 }
             });
         },
-    );
+    )
+    .drop_without_applying_deltas();
     app.update();
     rect
 }
@@ -248,7 +249,7 @@ fn fields_frame(
     draw: &mut impl FnMut(&mut ComponentEditor<'_, '_, '_, Note>, &mut egui::Ui) -> Vec<Rect>,
 ) -> (Vec<Rect>, Vec<(String, Pos2)>) {
     let mut rects = Vec::new();
-    let output = ctx.run(
+    let mut output = ctx.run_ui(
         RawInput {
             screen_rect: Some(Rect::from_min_size(Pos2::ZERO, egui::vec2(500.0, 300.0))),
             events,
@@ -258,13 +259,14 @@ fn fields_frame(
             egui::CentralPanel::default().show(ctx, |ui| {
                 let note = *app.world().get::<Note>(entity).unwrap();
                 let mut state: SystemState<Edits> = SystemState::new(app.world_mut());
-                let mut edits = state.get_mut(app.world_mut());
+                let mut edits = state.get_mut(app.world_mut()).unwrap();
                 let mut editor = edits.component(entity, &note, "edit note");
                 rects = draw(&mut editor, ui);
                 state.apply(app.world_mut());
             });
         },
     );
+    output.textures_delta.clear();
     app.update();
     fn collect(shape: egui::Shape, texts: &mut Vec<(String, Pos2)>) {
         match shape {
@@ -443,7 +445,7 @@ fn rendering_unchanged_fields_and_clamped_inputs_does_not_replace_components() {
     #[derive(Resource, Default)]
     struct Replacements(usize);
     app.init_resource::<Replacements>()
-        .add_observer(|_: On<Replace, Note>, mut count: ResMut<Replacements>| count.0 += 1);
+        .add_observer(|_: On<Discard<Note>>, mut count: ResMut<Replacements>| count.0 += 1);
     let mut draw = |editor: &mut ComponentEditor<'_, '_, '_, Note>, ui: &mut egui::Ui| {
         vec![
             editor

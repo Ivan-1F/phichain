@@ -2,15 +2,8 @@
 //!
 //! Han characters take regional glyph forms, so CJK fonts are ordered by [`CjkRegion`].
 
-use crate::abort_broken_install;
 use bevy::prelude::*;
-use bevy::text::{CosmicFontSystem, FontAtlasSet, SwashCache, TextPipeline};
-use cosmic_text::{fontdb, Fallback, FontSystem};
-use std::collections::HashMap;
-use std::env;
-use std::path::PathBuf;
-use std::sync::{Arc, Mutex, OnceLock};
-use unicode_script::Script;
+use bevy::text::FontSource;
 
 /// The regional glyph forms Han characters take
 #[derive(Resource, Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -39,151 +32,74 @@ impl CjkRegion {
         }
     }
 
-    fn locale(self) -> &'static str {
-        match self {
-            Self::SimplifiedChinese => "zh-CN",
-            Self::TraditionalChinese => "zh-TW",
-            Self::Japanese => "ja",
-        }
+    /// Keep the game font first, then fall back to bundled regional and symbol fonts.
+    pub fn game_font(self, primary: Handle<Font>, asset_server: &AssetServer) -> FontSource {
+        let fallbacks = self
+            .cjk_fonts()
+            .iter()
+            .map(|font| font.regular)
+            .chain(SYMBOL_FONTS);
+        let handles = fallbacks.map(|file| asset_server.load::<Font>(format!("font/{file}")));
+        FontSource::list(std::iter::once(primary).chain(handles))
     }
 }
 
 struct CjkFont {
-    family: &'static str,
     regular: &'static str,
+    #[cfg(feature = "egui")]
     medium: &'static str,
 }
 
 const SIMPLIFIED_CHINESE: CjkFont = CjkFont {
-    family: "Noto Sans CJK SC",
     regular: "NotoSansCJKsc-Regular.otf",
+    #[cfg(feature = "egui")]
     medium: "NotoSansCJKsc-Medium.otf",
 };
 
 const TRADITIONAL_CHINESE: CjkFont = CjkFont {
-    family: "Noto Sans TC",
     regular: "NotoSansTC-Regular.otf",
+    #[cfg(feature = "egui")]
     medium: "NotoSansTC-Medium.otf",
 };
 
 const JAPANESE: CjkFont = CjkFont {
-    family: "Noto Sans JP",
     regular: "NotoSansJP-Regular.otf",
+    #[cfg(feature = "egui")]
     medium: "NotoSansJP-Medium.otf",
 };
 
-/// Characters the CJK fonts lack, such as `ł`, `≒` and `✗`, as `(family, file)`
-const SYMBOL_FONTS: [(&str, &str); 4] = [
-    ("Noto Sans", "NotoSans-Regular.ttf"),
-    ("Noto Sans Math", "NotoSansMath-Regular.ttf"),
-    ("Noto Sans Symbols", "NotoSansSymbols-Regular.ttf"),
-    ("Noto Sans Symbols 2", "NotoSansSymbols2-Regular.ttf"),
+/// Fonts covering characters the CJK fonts lack, such as `ł`, `≒` and `✗`.
+const SYMBOL_FONTS: [&str; 4] = [
+    "NotoSans-Regular.ttf",
+    "NotoSansMath-Regular.ttf",
+    "NotoSansSymbols-Regular.ttf",
+    "NotoSansSymbols2-Regular.ttf",
 ];
-
-fn font_dir() -> PathBuf {
-    let root =
-        env::var("BEVY_ASSET_ROOT").expect("BEVY_ASSET_ROOT should be set by setup_assets()");
-    PathBuf::from(root).join("assets/font")
-}
-
-fn read_font(file: &str) -> Vec<u8> {
-    std::fs::read(font_dir().join(file))
-        .unwrap_or_else(|err| abort_broken_install(&format!("font {file}"), err.into()))
-}
-
-/// Font files are read once and kept for the whole run, so egui and bevy share one copy
-fn font_bytes(file: &'static str) -> &'static [u8] {
-    static FONTS: OnceLock<Mutex<HashMap<&'static str, &'static [u8]>>> = OnceLock::new();
-    let mut fonts = FONTS.get_or_init(Default::default).lock().unwrap();
-    fonts
-        .entry(file)
-        .or_insert_with(|| Box::leak(read_font(file).into_boxed_slice()))
-}
-
-/// Falls back to the CJK fonts in [`CjkRegion`] order instead of the platform's font names
-struct RegionFallback {
-    cjk: Vec<&'static str>,
-    all: Vec<&'static str>,
-}
-
-impl RegionFallback {
-    fn new(region: CjkRegion) -> Self {
-        let cjk: Vec<_> = region.cjk_fonts().iter().map(|font| font.family).collect();
-        let all = cjk
-            .iter()
-            .copied()
-            .chain(SYMBOL_FONTS.iter().map(|(family, _)| *family))
-            .collect();
-        Self { cjk, all }
-    }
-}
-
-impl Fallback for RegionFallback {
-    fn common_fallback(&self) -> &[&'static str] {
-        &self.all
-    }
-
-    fn forbidden_fallback(&self) -> &[&'static str] {
-        &[]
-    }
-
-    fn script_fallback(&self, script: Script, _locale: &str) -> &[&'static str] {
-        match script {
-            Script::Han
-            | Script::Hiragana
-            | Script::Katakana
-            | Script::Hangul
-            | Script::Bopomofo => &self.cjk,
-            _ => &[],
-        }
-    }
-}
-
-fn font_system(region: CjkRegion) -> FontSystem {
-    let mut db = fontdb::Database::new();
-    let files = region
-        .cjk_fonts()
-        .iter()
-        .map(|font| font.regular)
-        .chain(SYMBOL_FONTS.iter().map(|(_, file)| *file));
-    for file in files {
-        db.load_font_source(fontdb::Source::Binary(Arc::new(font_bytes(file))));
-    }
-    FontSystem::new_with_locale_and_db_and_fallback(
-        region.locale().to_owned(),
-        db,
-        RegionFallback::new(region),
-    )
-}
-
-/// Replaces every text cache and lays out all text again.
-/// Fallbacks are cached per script, and laid out text keeps font ids.
-fn apply_cjk_region_system(
-    region: Res<CjkRegion>,
-    mut commands: Commands,
-    mut texts: Query<&mut TextFont>,
-) {
-    commands.insert_resource(CosmicFontSystem(font_system(*region)));
-    commands.insert_resource(TextPipeline::default());
-    commands.insert_resource(FontAtlasSet::default());
-    commands.insert_resource(SwashCache::default());
-    for mut font in &mut texts {
-        font.set_changed();
-    }
-}
-
-pub(crate) fn plugin(app: &mut App) {
-    app.init_resource::<CjkRegion>().add_systems(
-        Update,
-        apply_cjk_region_system.run_if(resource_changed::<CjkRegion>),
-    );
-}
 
 #[cfg(feature = "egui")]
 pub mod egui_fonts {
-    use super::{font_bytes, read_font, CjkRegion, SYMBOL_FONTS};
+    use super::{CjkRegion, SYMBOL_FONTS};
+    use crate::abort_broken_install;
     use bevy_egui::egui::{FontData, FontDefinitions, FontFamily};
-    use std::sync::Arc;
+    use std::collections::HashMap;
+    use std::env;
+    use std::path::PathBuf;
+    use std::sync::{Arc, Mutex, OnceLock};
+
+    fn read_font(file: &str) -> Vec<u8> {
+        let root =
+            env::var("BEVY_ASSET_ROOT").expect("BEVY_ASSET_ROOT should be set by setup_assets()");
+        std::fs::read(PathBuf::from(root).join("assets/font").join(file))
+            .unwrap_or_else(|err| abort_broken_install(&format!("font {file}"), err.into()))
+    }
+
+    fn font_bytes(file: &'static str) -> &'static [u8] {
+        static FONTS: OnceLock<Mutex<HashMap<&'static str, &'static [u8]>>> = OnceLock::new();
+        let mut fonts = FONTS.get_or_init(Default::default).lock().unwrap();
+        fonts
+            .entry(file)
+            .or_insert_with(|| Box::leak(read_font(file).into_boxed_slice()))
+    }
 
     /// Headings, in the medium weight
     pub const BOLD: &str = "bold";
@@ -233,7 +149,7 @@ pub mod egui_fonts {
         for font in region.cjk_fonts() {
             proportional.push(add(&mut fonts, font.regular, true));
         }
-        for (_, file) in SYMBOL_FONTS {
+        for file in SYMBOL_FONTS {
             proportional.push(add(&mut fonts, file, false));
         }
         proportional.extend(fonts.families[&FontFamily::Proportional].iter().cloned());

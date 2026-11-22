@@ -11,7 +11,7 @@ use bevy::ecs::reflect::ReflectComponent;
 use bevy::ecs::relationship::RelationshipHookMode;
 use bevy::ecs::system::RunSystemOnce;
 use bevy::prelude::*;
-use bevy::scene::DynamicSceneBuilder;
+use bevy::world_serialization::{DynamicWorld, DynamicWorldBuilder};
 use phichain_chart::beat::Beat;
 use phichain_chart::bpm_list::BpmList;
 use phichain_chart::curve_note_track::CurveNoteTrackOptions;
@@ -26,7 +26,7 @@ use std::sync::Arc;
 
 #[derive(Resource, Default)]
 struct EditorClipboard {
-    scene: Arc<DynamicScene>,
+    scene: Arc<DynamicWorld>,
     first_beat: Option<Beat>,
 }
 
@@ -87,7 +87,8 @@ fn copy_system(world: &mut World) -> Result {
                 })
         })
         .min();
-    let scene = DynamicSceneBuilder::from_world(world)
+    let registry = world.resource::<AppTypeRegistry>().clone();
+    let scene = DynamicWorldBuilder::from_world(world, &registry.read())
         .deny_all()
         .allow_component::<Note>()
         .allow_component::<LineEvent>()
@@ -189,7 +190,7 @@ fn paste_system(
     Ok(())
 }
 
-fn paste(world: &mut World, scene: &DynamicScene, line: Entity, delta: Beat) {
+fn paste(world: &mut World, scene: &DynamicWorld, line: Entity, delta: Beat) {
     let mut entities: EntityHashMap<Entity> = scene
         .entities
         .iter()
@@ -286,10 +287,10 @@ mod tests {
         }
     }
 
-    fn run_paste(world: &mut World, scene: Arc<DynamicScene>, line: Entity, delta: Beat) {
+    fn run_paste(world: &mut World, scene: Arc<DynamicWorld>, line: Entity, delta: Beat) {
         world
             .run_system_once_with(
-                |In((scene, line, delta)): In<(Arc<DynamicScene>, Entity, Beat)>,
+                |In((scene, line, delta)): In<(Arc<DynamicWorld>, Entity, Beat)>,
                  mut edits: Edits| {
                     edits.once(
                         |changes: &ChangeSet| {

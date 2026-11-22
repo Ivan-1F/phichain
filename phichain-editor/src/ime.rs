@@ -19,7 +19,7 @@ fn update_ime_system(
     let Ok(mut window) = window_query.single_mut() else {
         return Ok(());
     };
-    window.ime_enabled = ctx.wants_keyboard_input();
+    window.ime_enabled = ctx.egui_wants_keyboard_input();
 
     Ok(())
 }

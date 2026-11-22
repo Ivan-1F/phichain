@@ -135,7 +135,7 @@ mod tests {
         let mut app = App::new();
         app.add_plugins(IdIndexPlugin)
             .add_observer(
-                |event: On<Add, Note>, ids: Query<&NoteId>, index: Res<IdIndex>| {
+                |event: On<Add<Note>>, ids: Query<&NoteId>, index: Res<IdIndex>| {
                     assert_eq!(
                         index.id(event.entity),
                         Some(ids.get(event.entity).unwrap().uuid())
@@ -143,7 +143,7 @@ mod tests {
                 },
             )
             .add_observer(
-                |event: On<Replace, NoteId>, ids: Query<&NoteId>, index: Res<IdIndex>| {
+                |event: On<Discard<NoteId>>, ids: Query<&NoteId>, index: Res<IdIndex>| {
                     assert_eq!(
                         index.id(event.entity),
                         Some(ids.get(event.entity).unwrap().uuid())
@@ -151,7 +151,7 @@ mod tests {
                 },
             )
             .add_observer(
-                |event: On<Remove, NoteId>, ids: Query<&NoteId>, index: Res<IdIndex>| {
+                |event: On<Remove<NoteId>>, ids: Query<&NoteId>, index: Res<IdIndex>| {
                     assert_eq!(
                         index.id(event.entity),
                         Some(ids.get(event.entity).unwrap().uuid())

@@ -24,7 +24,7 @@ fn frame(
     events: Vec<Event>,
     draw: &mut impl FnMut(&mut World, egui::Ui),
 ) -> Vec<(String, Pos2)> {
-    let output = ctx.run(
+    let mut output = ctx.run_ui(
         RawInput {
             screen_rect: Some(Rect::from_min_size(Pos2::ZERO, egui::vec2(600.0, 800.0))),
             events,
@@ -36,6 +36,7 @@ fn frame(
             });
         },
     );
+    output.textures_delta.clear();
     app.update();
     fn collect(shape: egui::Shape, texts: &mut Vec<(String, Pos2)>) {
         match shape {
@@ -460,10 +461,30 @@ fn project_fields_preview_commit_and_cancel_through_the_same_component_history()
     assert_eq!(*app.world().resource::<Offset>(), Offset(0.0));
     redo(&mut app);
     assert_eq!(*app.world().resource::<Offset>(), Offset(125.0));
+    let old_id = app.world().resource::<Project>().id;
     crate::editing::history::close_document(app.world_mut());
     crate::editing::project_settings::unload(app.world_mut());
-    assert!(app.world().get_entity(entity).is_err());
+    app.world_mut().remove_resource::<Offset>();
+    assert!(app
+        .world()
+        .resource::<crate::id_index::IdIndex>()
+        .entity(old_id)
+        .is_none());
     assert!(app.world().resource::<EditorHistory>().is_saved());
+
+    let new_id = uuid::Uuid::new_v4();
+    app.world_mut().resource_mut::<Project>().id = new_id;
+    app.insert_resource(Offset(-42.0));
+    crate::editing::project_settings::load(app.world_mut());
+    open_document(app.world_mut());
+    assert_eq!(
+        app.world()
+            .resource::<crate::id_index::IdIndex>()
+            .entity(new_id),
+        Some(entity)
+    );
+    assert_eq!(app.world().get::<Offset>(entity), Some(&Offset(-42.0)));
+    assert!(!app.world().resource::<EditorHistory>().has_gesture());
 }
 
 #[test]
@@ -496,6 +517,7 @@ fn easing_handles_follow_screen_axes_and_record_the_release_movement() {
                 let mut state: SystemState<Edits> = SystemState::new(world);
                 state
                     .get_mut(world)
+                    .unwrap()
                     .component(entity, &options, "curve")
                     .edit(&mut ui, "graph", |ui, options| {
                         ui.add(
@@ -600,6 +622,7 @@ fn easing_parameter_drag_forms_one_edit_for_steps_and_elastic() {
             rect.set(
                 state
                     .get_mut(world)
+                    .unwrap()
                     .component(entity, &options, "parameter")
                     .edit(&mut ui, "parameter", |ui, options| {
                         ui.add(EasingParameter(&mut options.curve))
@@ -753,7 +776,7 @@ fn event_timeline_applies_handle_edits_and_undo_restores_the_range() {
     open_document(app.world_mut());
     let ctx = Context::default();
     let mut state: SystemState<TimelineContext> = SystemState::new(app.world_mut());
-    let timeline = state.get_mut(app.world_mut());
+    let timeline = state.get_mut(app.world_mut()).unwrap();
     let y = timeline.beat_to_y(original.end_beat);
     let target_y = timeline.beat_to_y(Beat::from(4.0));
     let pos = egui::pos2(60.0, y + 2.0);

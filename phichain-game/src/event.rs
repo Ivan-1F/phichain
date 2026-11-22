@@ -107,7 +107,7 @@ impl Plugin for EventIndexPlugin {
 // both components are immutable, so every change goes through these two triggers
 
 fn index<C: Component>(
-    trigger: On<Insert, C>,
+    trigger: On<Insert<C>>,
     events: Query<(&LineEvent, &EventOf)>,
     mut index: ResMut<EventIndex>,
 ) {
@@ -122,7 +122,7 @@ fn index<C: Component>(
 }
 
 fn unindex<C: Component>(
-    trigger: On<Replace, C>,
+    trigger: On<Discard<C>>,
     events: Query<(&LineEvent, &EventOf)>,
     mut index: ResMut<EventIndex>,
 ) {

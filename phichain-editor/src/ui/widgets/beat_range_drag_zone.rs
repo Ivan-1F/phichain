@@ -153,7 +153,7 @@ mod tests {
 
     fn frame(app: &mut App, ctx: &Context, entity: Entity, events: Vec<Event>) -> Rect {
         let mut rect = Rect::NOTHING;
-        let _ = ctx.run(
+        ctx.run_ui(
             RawInput {
                 screen_rect: Some(Rect::from_min_size(Pos2::ZERO, egui::vec2(400.0, 600.0))),
                 events,
@@ -164,7 +164,7 @@ mod tests {
                     let note = *app.world().get::<Note>(entity).unwrap();
                     let mut state: SystemState<(TimelineContext, Edits)> =
                         SystemState::new(app.world_mut());
-                    let (timeline, mut edits) = state.get_mut(app.world_mut());
+                    let (timeline, mut edits) = state.get_mut(app.world_mut()).unwrap();
                     rect = Rect::from_min_max(
                         egui::pos2(100.0, timeline.beat_to_y(note.end_beat())),
                         egui::pos2(200.0, timeline.beat_to_y(note.beat)),
@@ -184,7 +184,8 @@ mod tests {
                     state.apply(app.world_mut());
                 });
             },
-        );
+        )
+        .drop_without_applying_deltas();
         app.update();
         rect
     }
