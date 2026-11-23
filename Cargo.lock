@@ -6672,6 +6672,7 @@ dependencies = [
  "serde_json",
  "simple-easing",
  "strum",
+ "tempfile",
  "thiserror 2.0.21",
  "tracing",
  "uuid",

@@ -102,8 +102,6 @@ fn auto_save_system(
         return;
     }
 
-    let project_path = project.path.0.clone();
-
     state.is_saving = true;
 
     let result = {
@@ -111,7 +109,7 @@ fn auto_save_system(
             serialize_chart_param,
             serialize_line_param,
         );
-        let backup_manager = BackupManager::new(&project_path);
+        let backup_manager = BackupManager::new(project.root());
         backup_manager
             .create_backup(&chart)
             .and_then(|_| backup_manager.cleanup_old_backups(autosave_settings.max_backup_count))

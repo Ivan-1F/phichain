@@ -1,9 +1,9 @@
 use anyhow::Context;
-use std::path::PathBuf;
+use std::path::Path;
 use std::process::Command;
 
 /// Get the duration of a audio file in seconds using ffprobe
-pub fn audio_duration(path: PathBuf) -> anyhow::Result<f32> {
+pub fn audio_duration(path: &Path) -> anyhow::Result<f32> {
     let output = Command::new("ffprobe")
         .arg("-i")
         .arg(path)

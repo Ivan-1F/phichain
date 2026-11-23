@@ -7,9 +7,10 @@ use crate::ui::sides::SidesExt;
 use crate::ui::widgets::button_frame::button_frame;
 use crate::ui::widgets::language_combobox::language_combobox;
 use crate::{
+    editing::line::new_line,
     file::{pick_file, pick_folder, FilePickingAppExt, PickedFile},
     notification::{ToastsExt, ToastsStorage},
-    project::{create_project, project_not_loaded, LoadProject, ProjectMeta},
+    project::{project_not_loaded, LoadProject, Project, ProjectMeta},
 };
 
 use bevy::prelude::*;
@@ -17,6 +18,7 @@ use bevy_egui::{EguiContext, EguiPrimaryContextPass};
 use bevy_persistent::Persistent;
 use egui::{Color32, CursorIcon, Id, RichText, ScrollArea, Sense};
 
+use phichain_chart::serialization::PhichainChart;
 use phichain_game::loader::nonblocking::LoadingProject;
 use rfd::FileDialog;
 use std::path::{Path, PathBuf};
@@ -373,11 +375,16 @@ fn handle_create_project_observer(
         return;
     };
 
-    match create_project(
+    let chart = PhichainChart {
+        lines: vec![new_line()],
+        ..PhichainChart::empty()
+    };
+    match Project::create(
         root_path.clone(),
-        music_path.clone(),
-        form.illustration.clone(),
-        form.meta.clone(),
+        music_path,
+        form.illustration.as_deref(),
+        &form.meta,
+        &chart,
     ) {
         Ok(_) => {
             load_project_events.write(LoadProject(root_path.clone()));

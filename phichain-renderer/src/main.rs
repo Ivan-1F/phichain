@@ -122,14 +122,9 @@ fn setup(
     adapter_info: Option<Res<RenderAdapterInfo>>,
 ) {
     let project = Project::open(args.path.clone().into()).expect("failed to open project");
-    let meta = project.path.read_meta().expect("failed to read project meta");
-    let music_duration = utils::audio_duration(
-        project
-            .path
-            .music_path()
-            .expect("project is missing its music file"),
-    )
-    .expect("failed to read audio duration");
+    let meta = project.read_meta().expect("failed to read project meta");
+    let music_duration =
+        utils::audio_duration(project.music_path()).expect("failed to read audio duration");
 
     let chart = audio::read_chart(&project).expect("failed to read chart");
     telemetry.update(|m| {

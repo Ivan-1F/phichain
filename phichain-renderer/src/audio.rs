@@ -34,11 +34,8 @@ pub fn render_audio_track(
     let mut notes = NoteTimes::default();
     collect_notes(&chart.lines, &chart.bpm_list, from, to, &mut notes);
 
-    let music_path = project
-        .path
-        .music_path()
-        .context("project is missing its music file")?;
-    let music_bytes = std::fs::read(&music_path)
+    let music_path = project.music_path();
+    let music_bytes = std::fs::read(music_path)
         .with_context(|| format!("read music file {}", music_path.display()))?;
     let music = decode_pcm(&music_bytes).context("decode music")?;
 
@@ -80,7 +77,7 @@ pub fn render_audio_track(
 }
 
 pub fn read_chart(project: &Project) -> Result<PhichainChart> {
-    let json = std::fs::read_to_string(project.path.chart_path())?;
+    let json = std::fs::read_to_string(project.chart_path())?;
     Ok(PhichainChart::from_json_str(&json)?)
 }
 

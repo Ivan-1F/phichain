@@ -98,7 +98,7 @@ Charter: {}
         meta.name, meta.level, meta.composer, meta.illustrator, meta.charter
     );
 
-    if let Some(illustration_path) = project.path.illustration_path() {
+    if let Some(illustration_path) = project.illustration_path() {
         let filename = illustration_path
             .file_name()
             .context("Failed to get filename of illustration")?
@@ -113,20 +113,19 @@ Charter: {}
         zip.write_all(&illustration_data)?;
     }
 
-    if let Some(music_path) = project.path.music_path() {
-        let filename = music_path
-            .file_name()
-            .context("Failed to get filename of music")?
-            .to_str()
-            .context("Failed to convert music filename to str")?;
-        info_txt.push_str(format!("Song: {}\n", filename).as_str());
+    let music_path = project.music_path();
+    let filename = music_path
+        .file_name()
+        .context("Failed to get filename of music")?
+        .to_str()
+        .context("Failed to convert music filename to str")?;
+    info_txt.push_str(format!("Song: {}\n", filename).as_str());
 
-        zip.start_file(filename, SimpleFileOptions::default())?;
-        let mut music_file = fs::File::open(music_path)?;
-        let mut music_data = Vec::new();
-        music_file.read_to_end(&mut music_data)?;
-        zip.write_all(&music_data)?;
-    }
+    zip.start_file(filename, SimpleFileOptions::default())?;
+    let mut music_file = fs::File::open(music_path)?;
+    let mut music_data = Vec::new();
+    music_file.read_to_end(&mut music_data)?;
+    zip.write_all(&music_data)?;
 
     zip.start_file("info.txt", SimpleFileOptions::default())?;
 
@@ -138,7 +137,7 @@ Charter: {}
 }
 
 fn read_project_chart(project: &Project) -> anyhow::Result<PhichainChart> {
-    let json = fs::read_to_string(project.path.chart_path())?;
+    let json = fs::read_to_string(project.chart_path())?;
     Ok(PhichainChart::from_json_str(&json)?)
 }
 
@@ -203,7 +202,6 @@ fn export_rpe_observer(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::project::ProjectPath;
     use tempfile::TempDir;
 
     const V6_CHART: &str = r#"{
@@ -236,9 +234,9 @@ mod tests {
         fs::create_dir_all(&project_dir).unwrap();
         fs::create_dir_all(&export_dir).unwrap();
         fs::write(project_dir.join("chart.json"), V6_CHART).unwrap();
-        let project = Project {
-            path: ProjectPath(project_dir),
-        };
+        fs::write(project_dir.join("meta.json"), "{}").unwrap();
+        fs::write(project_dir.join("music.wav"), b"").unwrap();
+        let project = Project::open(project_dir).unwrap();
 
         let zip_path = export_official(&export_dir, &project, &ProjectMeta::default()).unwrap();
 
@@ -253,7 +251,7 @@ mod tests {
         assert_eq!(line.opacity_events[0].start, 0.0);
         assert!(line.speed_events[0].value > 0.0);
         assert_eq!(
-            fs::read_to_string(project.path.chart_path()).unwrap(),
+            fs::read_to_string(project.chart_path()).unwrap(),
             V6_CHART
         );
     }

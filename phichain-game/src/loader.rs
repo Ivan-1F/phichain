@@ -25,14 +25,14 @@ use std::collections::HashMap;
 /// - Entities with component [`phichain_chart::bpm_list::BpmPoint`] will be spawned into the world
 /// - Entities with components [`Line`] and [`Note`] will be spawned into the world, with parent-child relationship
 pub fn load_project(project: &Project, commands: &mut Commands) -> anyhow::Result<()> {
-    let json = std::fs::read_to_string(project.path.chart_path())?;
+    let json = std::fs::read_to_string(project.chart_path())?;
     let chart = PhichainChart::from_json_str(&json).context("Failed to parse chart")?;
-    let meta = project.path.read_meta()?;
+    let meta = project.read_meta()?;
     load(chart, meta, commands);
 
-    if let Some(illustration_path) = project.path.illustration_path() {
+    if let Some(illustration_path) = project.illustration_path() {
         // TODO: handle error
-        if let Ok(illustration) = open_illustration(illustration_path) {
+        if let Ok(illustration) = open_illustration(illustration_path.to_path_buf()) {
             load_illustration(illustration, commands);
         }
     }

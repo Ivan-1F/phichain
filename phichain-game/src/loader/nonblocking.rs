@@ -8,6 +8,7 @@ use bevy_kira_audio::prelude::StaticSoundData;
 use image::{DynamicImage, ImageResult};
 use phichain_chart::project::{Project, ProjectMeta, ReadMetaError};
 use phichain_chart::serialization::{ParseChartError, PhichainChart};
+use std::path::Path;
 use std::time::{Duration, Instant};
 use thiserror::Error;
 
@@ -92,17 +93,16 @@ pub fn load_project(project: &Project, commands: &mut Commands) {
         // decode audio and illustration in parallel with chart parsing
         let compute_pool = AsyncComputeTaskPool::get();
         let illustration_task = project
-            .path
             .illustration_path()
+            .map(Path::to_path_buf)
             .map(|path| compute_pool.spawn(async move { open_illustration(path) }));
-        // music_path has been checked in Project::load()
-        let audio_path = project.path.music_path().unwrap();
+        let audio_path = project.music_path().to_path_buf();
         let audio_task = compute_pool.spawn(async move { open_and_decode_audio(audio_path) });
 
-        let json = std::fs::read_to_string(project.path.chart_path())?;
+        let json = std::fs::read_to_string(project.chart_path())?;
         let chart = PhichainChart::from_json_str(&json)?;
         drop(json);
-        let meta = project.path.read_meta()?;
+        let meta = project.read_meta()?;
 
         let illustration = match illustration_task {
             Some(task) => Some(task.await),

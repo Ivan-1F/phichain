@@ -69,7 +69,7 @@ impl PersistentRecentProjectsExt for Persistent<RecentProjects> {
         self.0.retain_mut(|x| {
             let meta = Project::open(x.path.clone())
                 .ok()
-                .and_then(|project| project.path.read_meta().ok());
+                .and_then(|project| project.read_meta().ok());
             match meta {
                 Some(meta) => {
                     x.name = meta.name;

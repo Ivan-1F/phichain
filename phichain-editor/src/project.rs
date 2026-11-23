@@ -1,4 +1,3 @@
-use anyhow::Context;
 use bevy::log::warn;
 use bevy::prelude::{
     resource_exists, App, Assets, Commands, Entity, IntoScheduleConfigs, IntoSystem, KeyCode,
@@ -8,7 +7,6 @@ use bevy::prelude::{
 
 use crate::action::ActionRegistrationExt;
 use crate::editing::history::EditorHistory;
-use crate::editing::line::new_line;
 use crate::hotkey::modifier::Modifier;
 use crate::hotkey::Hotkey;
 use crate::notification::{ToastsExt, ToastsStorage};
@@ -20,8 +18,7 @@ use bevy_kira_audio::AudioSource;
 use bevy_persistent::Persistent;
 use phichain_chart::line::Line;
 use phichain_chart::project::OpenProjectError;
-pub use phichain_chart::project::{Project, ProjectMeta, ProjectPath};
-use phichain_chart::serialization::PhichainChart;
+pub use phichain_chart::project::{Project, ProjectMeta};
 use phichain_game::audio::LoadAudioError;
 use phichain_game::loader::nonblocking::{LoadProjectError, ProjectLoadingResult};
 use phichain_game::serialization::{serialize_chart, SerializeChartParam, SerializeLineParam};
@@ -65,7 +62,7 @@ impl Plugin for ProjectPlugin {
             .add_heavy_action(
                 "phichain.open_in_file_manager",
                 |project: Res<Project>| {
-                    let _ = open::that(project.path.0.clone());
+                    let _ = open::that(project.root());
 
                     Ok(())
                 },
@@ -96,8 +93,8 @@ fn write_project_system(
         let chart = serialize_chart(chart_params, line_params);
         let chart_string = serde_json::to_string(&chart)?;
         let meta_string = serde_json::to_string(*meta)?;
-        std::fs::write(project.path.chart_path(), chart_string)?;
-        std::fs::write(project.path.meta_path(), meta_string)?;
+        std::fs::write(project.chart_path(), chart_string)?;
+        std::fs::write(project.meta_path(), meta_string)?;
         Ok(())
     })();
 
@@ -180,7 +177,7 @@ fn project_loading_result_observer(
                 .expect("the loader spawns the project entity before triggering the result");
             recent_projects.push(RecentProject::new(
                 meta.name.clone(),
-                data.project.path.0.clone(),
+                data.project.root().to_path_buf(),
             ));
 
             commands.queue(|world: &mut World| {
@@ -277,250 +274,4 @@ fn unload_project_system(
         world.resource_mut::<Timing>().seek_to(0.0);
     }
     Ok(())
-}
-
-/// Create a new empty project
-pub fn create_project(
-    root_path: PathBuf,
-    music_path: PathBuf,
-    illustration_path: Option<PathBuf>,
-    project_meta: ProjectMeta,
-) -> anyhow::Result<()> {
-    let project_path = ProjectPath(root_path);
-
-    let mut target_music_path = project_path.sub_path("music");
-    if let Some(ext) = music_path.extension() {
-        target_music_path.set_extension(ext);
-    }
-
-    std::fs::copy(music_path, target_music_path).context("Failed to copy music file")?;
-
-    if let Some(illustration_path) = illustration_path {
-        let mut target_illustration_path = project_path.sub_path("illustration");
-        if let Some(ext) = illustration_path.extension() {
-            target_illustration_path.set_extension(ext);
-        }
-
-        std::fs::copy(illustration_path, target_illustration_path)
-            .context("Failed to copy illustration file")?;
-    }
-
-    let meta_string = serde_json::to_string_pretty(&project_meta)?;
-    std::fs::write(project_path.meta_path(), meta_string).context("Failed to write meta")?;
-
-    let chart = PhichainChart {
-        lines: vec![new_line()],
-        ..PhichainChart::empty()
-    };
-    let chart_string = serde_json::to_string_pretty(&chart)?;
-    std::fs::write(project_path.chart_path(), chart_string).context("Failed to write chart")?;
-
-    Ok(())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use std::io::Write;
-    use tempfile::TempDir;
-
-    /// Create a minimal WAV file for testing
-    fn create_dummy_wav(path: &std::path::Path) {
-        let mut file = std::fs::File::create(path).unwrap();
-        let data_size: u32 = 0;
-        let file_size: u32 = 36 + data_size;
-        file.write_all(b"RIFF").unwrap();
-        file.write_all(&file_size.to_le_bytes()).unwrap();
-        file.write_all(b"WAVE").unwrap();
-        file.write_all(b"fmt ").unwrap();
-        file.write_all(&16u32.to_le_bytes()).unwrap();
-        file.write_all(&1u16.to_le_bytes()).unwrap(); // PCM
-        file.write_all(&1u16.to_le_bytes()).unwrap(); // mono
-        file.write_all(&44100u32.to_le_bytes()).unwrap();
-        file.write_all(&88200u32.to_le_bytes()).unwrap();
-        file.write_all(&2u16.to_le_bytes()).unwrap();
-        file.write_all(&16u16.to_le_bytes()).unwrap();
-        file.write_all(b"data").unwrap();
-        file.write_all(&data_size.to_le_bytes()).unwrap();
-    }
-
-    /// Create a dummy PNG file for testing
-    fn create_dummy_png(path: &std::path::Path) {
-        let data: &[u8] = &[
-            0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48,
-            0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x02, 0x00, 0x00,
-            0x00, 0x90, 0x77, 0x53, 0xDE, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE,
-            0x42, 0x60, 0x82,
-        ];
-        std::fs::write(path, data).unwrap();
-    }
-
-    fn sample_meta() -> ProjectMeta {
-        ProjectMeta {
-            name: "Test Song".to_string(),
-            composer: "Test Composer".to_string(),
-            charter: "Test Charter".to_string(),
-            illustrator: "Test Illustrator".to_string(),
-            level: "IN Lv.15".to_string(),
-        }
-    }
-
-    #[test]
-    fn test_create_project_with_music_only() {
-        let tmp = TempDir::new().unwrap();
-        let project_dir = tmp.path().join("my_project");
-        std::fs::create_dir(&project_dir).unwrap();
-
-        let music_file = tmp.path().join("song.wav");
-        create_dummy_wav(&music_file);
-
-        let meta = sample_meta();
-        create_project(project_dir.clone(), music_file, None, meta.clone()).unwrap();
-
-        // Verify music was copied
-        assert!(project_dir.join("music.wav").exists());
-
-        // Verify meta.json was created with correct content
-        let saved_meta: ProjectMeta =
-            serde_json::from_str(&std::fs::read_to_string(project_dir.join("meta.json")).unwrap())
-                .unwrap();
-        assert_eq!(saved_meta, meta);
-
-        // Verify chart.json was created
-        assert!(project_dir.join("chart.json").exists());
-        let chart = PhichainChart::from_json_str(
-            &std::fs::read_to_string(project_dir.join("chart.json")).unwrap(),
-        )
-        .unwrap();
-        assert_eq!(chart.lines.len(), 1);
-
-        // Verify no illustration was created
-        assert!(ProjectPath(project_dir).illustration_path().is_none());
-    }
-
-    #[test]
-    fn test_create_project_with_illustration() {
-        let tmp = TempDir::new().unwrap();
-        let project_dir = tmp.path().join("my_project");
-        std::fs::create_dir(&project_dir).unwrap();
-
-        let music_file = tmp.path().join("song.mp3");
-        std::fs::write(&music_file, b"fake mp3").unwrap();
-
-        let illustration_file = tmp.path().join("cover.png");
-        create_dummy_png(&illustration_file);
-
-        create_project(
-            project_dir.clone(),
-            music_file,
-            Some(illustration_file),
-            sample_meta(),
-        )
-        .unwrap();
-
-        assert!(project_dir.join("music.mp3").exists());
-        assert!(project_dir.join("illustration.png").exists());
-    }
-
-    #[test]
-    fn test_create_and_open_project_round_trip() {
-        let tmp = TempDir::new().unwrap();
-        let project_dir = tmp.path().join("my_project");
-        std::fs::create_dir(&project_dir).unwrap();
-
-        let music_file = tmp.path().join("song.wav");
-        create_dummy_wav(&music_file);
-
-        let meta = sample_meta();
-        create_project(project_dir.clone(), music_file, None, meta.clone()).unwrap();
-
-        // Open the project we just created
-        let project = Project::open(project_dir).unwrap();
-
-        assert_eq!(project.path.read_meta().unwrap(), meta);
-        assert!(project.path.music_path().is_some());
-        assert!(project.path.chart_path().is_file());
-    }
-
-    #[test]
-    fn test_open_project_with_mixed_case_media_names() {
-        let tmp = TempDir::new().unwrap();
-        let project_dir = tmp.path();
-        let music_path = project_dir.join("MuSiC.WaV");
-        let illustration_path = project_dir.join("illustration.JPG");
-        create_dummy_wav(&music_path);
-        image::RgbImage::new(8, 8).save(&illustration_path).unwrap();
-        std::fs::write(
-            project_dir.join("chart.json"),
-            serde_json::to_string(&PhichainChart::default()).unwrap(),
-        )
-        .unwrap();
-        std::fs::write(
-            project_dir.join("meta.json"),
-            serde_json::to_string(&sample_meta()).unwrap(),
-        )
-        .unwrap();
-
-        let project = Project::open(project_dir.to_path_buf()).unwrap();
-
-        assert_eq!(project.path.music_path().unwrap(), music_path);
-        let resolved_illustration_path = project.path.illustration_path().unwrap();
-        assert_eq!(resolved_illustration_path, illustration_path);
-        phichain_game::illustration::open_illustration(resolved_illustration_path).unwrap();
-    }
-
-    #[test]
-    fn test_open_project_missing_music() {
-        let tmp = TempDir::new().unwrap();
-        let project_dir = tmp.path().join("incomplete_project");
-        std::fs::create_dir(&project_dir).unwrap();
-
-        // Only create chart.json and meta.json, no music
-        std::fs::write(
-            project_dir.join("chart.json"),
-            serde_json::to_string(&PhichainChart::default()).unwrap(),
-        )
-        .unwrap();
-        std::fs::write(
-            project_dir.join("meta.json"),
-            serde_json::to_string(&sample_meta()).unwrap(),
-        )
-        .unwrap();
-
-        let result = Project::open(project_dir);
-        assert!(result.is_err());
-        assert!(matches!(
-            result.unwrap_err(),
-            OpenProjectError::MissingFile(_)
-        ));
-    }
-
-    #[test]
-    fn test_open_project_missing_chart() {
-        let tmp = TempDir::new().unwrap();
-        let project_dir = tmp.path().join("no_chart");
-        std::fs::create_dir(&project_dir).unwrap();
-
-        let music_file = project_dir.join("music.wav");
-        create_dummy_wav(&music_file);
-        std::fs::write(
-            project_dir.join("meta.json"),
-            serde_json::to_string(&sample_meta()).unwrap(),
-        )
-        .unwrap();
-
-        let result = Project::open(project_dir);
-        assert!(result.is_err());
-    }
-
-    #[test]
-    fn test_create_project_missing_music_file() {
-        let tmp = TempDir::new().unwrap();
-        let project_dir = tmp.path().join("my_project");
-        std::fs::create_dir(&project_dir).unwrap();
-
-        let nonexistent_music = tmp.path().join("nonexistent.wav");
-        let result = create_project(project_dir, nonexistent_music, None, sample_meta());
-        assert!(result.is_err());
-    }
 }
