@@ -347,11 +347,11 @@ error:
   open_project:
     label: Failed to load project
     missing_file: Missing %{file}
-    cannot_open_meta: 'Cannot open meta.json: %{error}'
-    invalid_meta: 'Invalid meta.json: %{error}'
   load_project:
     cannot_open_chart: 'Cannot open chart.json: %{error}'
     invalid_chart: 'Invalid chart.json: %{error}'
+    cannot_open_meta: 'Cannot open meta.json: %{error}'
+    invalid_meta: 'Invalid meta.json: %{error}'
     duplicate_id: 'Duplicate object ID %{id} in chart.json'
     migration_failed: 'Migration failed: %{error}'
     cannot_load_audio: 'Cannot load audio: %{error}'

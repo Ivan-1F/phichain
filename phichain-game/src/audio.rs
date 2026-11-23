@@ -72,3 +72,12 @@ pub fn load_audio(sound: StaticSoundData, commands: &mut Commands) {
         });
     });
 }
+
+pub fn unload_audio(world: &mut World) {
+    world.remove_resource::<InstanceHandle>();
+    world.remove_resource::<AudioDuration>();
+    if let Some(AudioAssetId(id)) = world.remove_resource::<AudioAssetId>() {
+        world.resource_mut::<Assets<AudioSource>>().remove(id);
+    }
+    world.resource::<Audio>().stop();
+}

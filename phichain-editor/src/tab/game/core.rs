@@ -7,7 +7,7 @@ use bevy_persistent::Persistent;
 use bevy_prototype_lyon::prelude::*;
 use phichain_chart::line::Line;
 use phichain_chart::note::Note;
-use phichain_chart::project::Project;
+use phichain_chart::project::ProjectMeta;
 use phichain_game::core::HoldComponent;
 use phichain_game::curve_note_track::CurveNote;
 use phichain_game::GameConfig;
@@ -79,7 +79,7 @@ fn sync_hold_components_tint_system(
 
 fn sync_game_config_system(
     editor_settings: Res<Persistent<EditorSettings>>,
-    project: Res<Project>,
+    meta: Single<&ProjectMeta>,
     mut game_config: ResMut<GameConfig>,
 ) {
     // only write on actual changes so systems can rely on change detection of the config
@@ -89,8 +89,8 @@ fn sync_game_config_system(
         multi_highlight: editor_settings.game.multi_highlight,
         hide_hit_effect: editor_settings.game.hide_hit_effect,
         hit_effect_follow_game_time: editor_settings.game.hit_effect_follow_game_time,
-        name: project.meta.name.clone(),
-        level: project.meta.level.clone(),
+        name: meta.name.clone(),
+        level: meta.level.clone(),
     });
 }
 

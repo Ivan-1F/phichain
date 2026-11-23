@@ -1,9 +1,9 @@
 use anyhow::Context;
 use bevy::log::warn;
 use bevy::prelude::{
-    resource_exists, App, Assets, ChildOf, Commands, Entity, Image, IntoScheduleConfigs,
-    IntoSystem, KeyCode, Message, MessageReader, MessageWriter, Mut, On, Plugin, PreUpdate, Res,
-    ResMut, Result, SystemCondition, Update, With, Without, World,
+    resource_exists, App, Assets, Commands, Entity, IntoScheduleConfigs, IntoSystem, KeyCode,
+    Message, MessageReader, MessageWriter, Mut, On, Plugin, PreUpdate, Query, Res, ResMut, Result,
+    Single, SystemCondition, Update, With, World,
 };
 
 use crate::action::ActionRegistrationExt;
@@ -16,7 +16,7 @@ use crate::recent_projects::{PersistentRecentProjectsExt, RecentProject, RecentP
 use crate::telemetry::PushTelemetry;
 use crate::waveform;
 use bevy::ecs::system::SystemState;
-use bevy_kira_audio::{Audio, AudioControl, AudioSource};
+use bevy_kira_audio::AudioSource;
 use bevy_persistent::Persistent;
 use phichain_chart::line::Line;
 use phichain_chart::project::OpenProjectError;
@@ -85,6 +85,7 @@ fn save_project_system(world: &mut World) -> Result {
 
 fn write_project_system(
     project: Res<Project>,
+    meta: Single<&ProjectMeta>,
     mut toasts: ResMut<ToastsStorage>,
     mut history: ResMut<EditorHistory>,
 
@@ -94,7 +95,7 @@ fn write_project_system(
     let result = (|| -> anyhow::Result<()> {
         let chart = serialize_chart(chart_params, line_params);
         let chart_string = serde_json::to_string(&chart)?;
-        let meta_string = serde_json::to_string(&project.meta)?;
+        let meta_string = serde_json::to_string(*meta)?;
         std::fs::write(project.path.chart_path(), chart_string)?;
         std::fs::write(project.path.meta_path(), meta_string)?;
         Ok(())
@@ -148,12 +149,6 @@ fn load_project_system(
                     OpenProjectError::MissingFile(file) => {
                         t!("error.open_project.missing_file", file = file)
                     }
-                    OpenProjectError::CannotOpenMeta(error) => {
-                        t!("error.open_project.cannot_open_meta", error = error)
-                    }
-                    OpenProjectError::InvalidMeta(error) => {
-                        t!("error.open_project.invalid_meta", error = error)
-                    }
                 };
                 toasts.error(format!("{}: {}", t!("error.open_project.label"), message));
             }
@@ -167,6 +162,7 @@ fn project_loading_result_observer(
     event: On<ProjectLoadingResult>,
 
     mut commands: Commands,
+    meta: Query<&ProjectMeta>,
     mut recent_projects: ResMut<Persistent<RecentProjects>>,
     mut telemetry: MessageWriter<PushTelemetry>,
     mut toasts: ResMut<ToastsStorage>,
@@ -179,8 +175,11 @@ fn project_loading_result_observer(
                 "phichain.editor.project.loaded",
                 json!({ "duration": data.duration.as_millis() }),
             ));
+            let meta = meta
+                .single()
+                .expect("the loader spawns the project entity before triggering the result");
             recent_projects.push(RecentProject::new(
-                data.project.meta.name.clone(),
+                meta.name.clone(),
                 data.project.path.0.clone(),
             ));
 
@@ -201,7 +200,6 @@ fn project_loading_result_observer(
             });
 
             commands.insert_resource(data.project.clone());
-            commands.queue(crate::editing::project_settings::load);
             commands.queue(crate::editing::history::open_document);
         }
         Err(error) => {
@@ -211,6 +209,12 @@ fn project_loading_result_observer(
                 }
                 LoadProjectError::InvalidChart(error) => {
                     t!("error.load_project.invalid_chart", error = error)
+                }
+                LoadProjectError::CannotOpenMeta(error) => {
+                    t!("error.load_project.cannot_open_meta", error = error)
+                }
+                LoadProjectError::InvalidMeta(error) => {
+                    t!("error.load_project.invalid_meta", error = error)
                 }
                 LoadProjectError::DuplicateId(id) => {
                     t!("error.load_project.duplicate_id", id = id)
@@ -258,59 +262,14 @@ fn unload_project_system(
         events.clear();
 
         crate::editing::history::close_document(world);
-        crate::editing::project_settings::unload(world);
 
         // remove the project first to stop all systems
         world.remove_resource::<Project>();
 
-        // unload audio
-        use phichain_game::audio::{AudioAssetId, AudioDuration, InstanceHandle};
-        world.remove_resource::<InstanceHandle>();
-        world.remove_resource::<AudioDuration>();
-        let audio_asset_id = world.resource::<AudioAssetId>().0;
-        let mut audios = world.resource_mut::<Assets<AudioSource>>();
-        audios.remove(audio_asset_id);
-        world.remove_resource::<AudioAssetId>();
-        let audio = world.resource::<Audio>();
-        audio.stop();
-
+        phichain_game::audio::unload_audio(world);
         waveform::clear(world);
-
-        // unload illustration
-        use phichain_game::illustration::{Illustration, IllustrationAssetId};
-        let mut illustration_query = world.query_filtered::<Entity, With<Illustration>>();
-        let entities = illustration_query.iter(world).collect::<Vec<_>>();
-        for entity in entities {
-            world.entity_mut(entity).despawn();
-        }
-        if let Some(illustration_asset_id) =
-            world.get_resource::<IllustrationAssetId>().map(|x| x.0)
-        {
-            let mut images = world.resource_mut::<Assets<Image>>();
-            images.remove(illustration_asset_id);
-        }
-
-        // unload chart basic components
-        use crate::selection::SelectedLine;
-        use phichain_chart::{bpm_list::BpmPoint, offset::Offset};
-        world.remove_resource::<Offset>();
-        let points: Vec<_> = world
-            .query_filtered::<Entity, With<BpmPoint>>()
-            .iter(world)
-            .collect();
-        for entity in points {
-            world.despawn(entity);
-        }
-        world.remove_resource::<SelectedLine>();
-
-        // unload lines, notes and events
-        use phichain_chart::line::Line;
-        let mut line_query = world.query_filtered::<Entity, (With<Line>, Without<ChildOf>)>();
-        let entities = line_query.iter(world).collect::<Vec<_>>();
-        for entity in entities {
-            // notes and events will be despawned as children
-            world.entity_mut(entity).despawn();
-        }
+        phichain_game::loader::unload(world);
+        world.remove_resource::<crate::selection::SelectedLine>();
 
         // reset editor timing
         use crate::timing::{ChartTime, Timing};
@@ -478,7 +437,7 @@ mod tests {
         // Open the project we just created
         let project = Project::open(project_dir).unwrap();
 
-        assert_eq!(project.meta, meta);
+        assert_eq!(project.path.read_meta().unwrap(), meta);
         assert!(project.path.music_path().is_some());
         assert!(project.path.chart_path().is_file());
     }

@@ -260,7 +260,7 @@ pub fn update_time_system(
     settings: Res<Persistent<EditorSettings>>,
     mut audio_instances: ResMut<Assets<AudioInstance>>,
     handle: Res<InstanceHandle>,
-    offset: Res<Offset>,
+    offset: Single<&Offset>,
 
     mut chart_time: ResMut<ChartTime>,
     mut game_time: ResMut<phichain_game::ChartTime>,

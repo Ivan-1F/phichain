@@ -425,7 +425,7 @@ fn spawn_progress_bar_system(mut commands: Commands) {
 fn update_progress_bar_system(
     time: Res<ChartTime>,
     audio_duration: Res<AudioDuration>,
-    offset: Res<Offset>,
+    offset: Single<&Offset>,
     mut fill_query: Query<&mut Node, (With<ProgressBarFill>, Without<ProgressBarMarker>)>,
     mut marker_query: Query<&mut Node, (With<ProgressBarMarker>, Without<ProgressBarFill>)>,
 ) -> Result {

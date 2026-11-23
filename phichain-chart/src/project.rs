@@ -5,7 +5,6 @@ use std::ffi::OsStr;
 use std::fs::File;
 use std::path::{Path, PathBuf};
 use thiserror::Error;
-use uuid::Uuid;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[cfg_attr(
@@ -26,20 +25,20 @@ pub struct ProjectMeta {
 pub enum OpenProjectError {
     #[error("missing {0} file")]
     MissingFile(&'static str),
+}
+
+#[derive(Error, Debug)]
+pub enum ReadMetaError {
     #[error("cannot open meta.json")]
-    CannotOpenMeta(#[from] std::io::Error),
+    CannotOpen(#[from] std::io::Error),
     #[error("invalid meta.json")]
-    InvalidMeta(#[from] serde_json::Error),
+    Invalid(#[from] serde_json::Error),
 }
 
 #[cfg_attr(feature = "bevy", derive(bevy::prelude::Resource))]
 #[derive(Debug, Clone)]
 pub struct Project {
     pub path: ProjectPath,
-    pub meta: ProjectMeta,
-
-    /// A unique uuid represents a project session.
-    pub id: Uuid,
 }
 
 impl Project {
@@ -90,6 +89,11 @@ impl ProjectPath {
         self.0.join("meta.json")
     }
 
+    pub fn read_meta(&self) -> Result<ProjectMeta, ReadMetaError> {
+        let file = File::open(self.meta_path())?;
+        Ok(serde_json::from_reader(file)?)
+    }
+
     pub fn into_project(self) -> Result<Project, OpenProjectError> {
         if !self.chart_path().is_file() {
             return Err(OpenProjectError::MissingFile("chart.json"));
@@ -105,13 +109,6 @@ impl ProjectPath {
             return Err(OpenProjectError::MissingFile("meta.json"));
         }
 
-        let meta_file = File::open(self.meta_path())?;
-        let meta: ProjectMeta = serde_json::from_reader(meta_file)?;
-
-        Ok(Project {
-            path: self,
-            meta,
-            id: Uuid::new_v4(),
-        })
+        Ok(Project { path: self })
     }
 }

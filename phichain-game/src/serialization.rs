@@ -4,7 +4,7 @@ use crate::event::Events;
 use crate::line::LineOrder;
 use crate::{Derived, Pending};
 use bevy::ecs::system::SystemParam;
-use bevy::prelude::{ChildOf, Children, Entity, Query, Res, With, Without};
+use bevy::prelude::{ChildOf, Children, Entity, Query, Res, Single, With, Without};
 use phichain_chart::bpm_list::BpmList;
 use phichain_chart::event::LineEvent;
 use phichain_chart::id::{EventId, Identified, LineId, NoteId};
@@ -109,7 +109,7 @@ pub struct SerializeLineParam<'w, 's> {
 #[derive(SystemParam)]
 pub struct SerializeChartParam<'w, 's> {
     bpm_index: Res<'w, BpmIndex>,
-    offset: Res<'w, Offset>,
+    offset: Single<'w, 's, &'static Offset>,
     line_query: Query<'w, 's, (Entity, &'static LineOrder), (With<Line>, Without<ChildOf>)>,
 }
 

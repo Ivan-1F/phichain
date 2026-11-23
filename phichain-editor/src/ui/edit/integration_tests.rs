@@ -7,11 +7,10 @@ use phichain_chart::beat::Beat;
 use phichain_chart::bpm_list::BpmPoint;
 use phichain_chart::curve_note_track::CurveNoteTrackOptions;
 use phichain_chart::easing::Easing;
-use phichain_chart::id::CurveNoteTrackId;
+use phichain_chart::id::{CurveNoteTrackId, ProjectId};
 use phichain_chart::offset::Offset;
-use phichain_chart::project::{Project, ProjectMeta, ProjectPath};
+use phichain_chart::project::ProjectMeta;
 use phichain_game::bpm::BpmIndex;
-use std::path::PathBuf;
 
 fn app() -> App {
     let mut app = App::new();
@@ -399,18 +398,19 @@ fn bpm_whole_part_drag_is_walled_before_the_next_point() {
 #[test]
 fn project_fields_preview_commit_and_cancel_through_the_same_component_history() {
     let mut app = app();
-    app.insert_resource(Offset(0.0))
-        .insert_resource(Project {
-            path: ProjectPath(PathBuf::new()),
-            meta: ProjectMeta {
+    let entity = app
+        .world_mut()
+        .spawn((
+            ProjectId::new(),
+            Offset(0.0),
+            ProjectMeta {
                 name: "Original".into(),
                 ..Default::default()
             },
-            id: uuid::Uuid::new_v4(),
-        })
-        .add_plugins(crate::editing::project_settings::ProjectSettingsPlugin);
-    crate::editing::project_settings::load(app.world_mut());
+        ))
+        .id();
     open_document(app.world_mut());
+    let name = |app: &App| app.world().get::<ProjectMeta>(entity).unwrap().name.clone();
     let ctx = Context::default();
     let mut draw = |world: &mut World, ui: egui::Ui| {
         world
@@ -432,23 +432,18 @@ fn project_fields_preview_commit_and_cancel_through_the_same_component_history()
         vec![Event::Text(" title".into())],
         &mut draw,
     );
-    assert_eq!(app.world().resource::<Project>().meta.name, "Chart title");
+    assert_eq!(name(&app), "Chart title");
     frame(&mut app, &ctx, vec![key(Key::Enter)], &mut draw);
     assert!(!app.world().resource::<EditorHistory>().has_gesture());
     undo(&mut app);
-    assert_eq!(app.world().resource::<Project>().meta.name, "Original");
+    assert_eq!(name(&app), "Original");
     redo(&mut app);
-    assert_eq!(app.world().resource::<Project>().meta.name, "Chart title");
+    assert_eq!(name(&app), "Chart title");
     click(&mut app, &ctx, pos, &mut draw);
     frame(&mut app, &ctx, vec![Event::Text("!".into())], &mut draw);
     frame(&mut app, &ctx, vec![key(Key::Escape)], &mut draw);
-    assert_eq!(app.world().resource::<Project>().meta.name, "Chart title");
+    assert_eq!(name(&app), "Chart title");
 
-    let entity = app
-        .world_mut()
-        .query_filtered::<Entity, With<ProjectMeta>>()
-        .single(app.world())
-        .unwrap();
     app.world_mut()
         .run_system_once(move |mut edits: Edits| {
             edits.once("offset", move |commands| {
@@ -456,35 +451,11 @@ fn project_fields_preview_commit_and_cancel_through_the_same_component_history()
             });
         })
         .unwrap();
-    assert_eq!(*app.world().resource::<Offset>(), Offset(125.0));
+    assert_eq!(app.world().get::<Offset>(entity), Some(&Offset(125.0)));
     undo(&mut app);
-    assert_eq!(*app.world().resource::<Offset>(), Offset(0.0));
+    assert_eq!(app.world().get::<Offset>(entity), Some(&Offset(0.0)));
     redo(&mut app);
-    assert_eq!(*app.world().resource::<Offset>(), Offset(125.0));
-    let old_id = app.world().resource::<Project>().id;
-    crate::editing::history::close_document(app.world_mut());
-    crate::editing::project_settings::unload(app.world_mut());
-    app.world_mut().remove_resource::<Offset>();
-    assert!(app
-        .world()
-        .resource::<crate::id_index::IdIndex>()
-        .entity(old_id)
-        .is_none());
-    assert!(app.world().resource::<EditorHistory>().is_saved());
-
-    let new_id = uuid::Uuid::new_v4();
-    app.world_mut().resource_mut::<Project>().id = new_id;
-    app.insert_resource(Offset(-42.0));
-    crate::editing::project_settings::load(app.world_mut());
-    open_document(app.world_mut());
-    assert_eq!(
-        app.world()
-            .resource::<crate::id_index::IdIndex>()
-            .entity(new_id),
-        Some(entity)
-    );
-    assert_eq!(app.world().get::<Offset>(entity), Some(&Offset(-42.0)));
-    assert!(!app.world().resource::<EditorHistory>().has_gesture());
+    assert_eq!(app.world().get::<Offset>(entity), Some(&Offset(125.0)));
 }
 
 #[test]

@@ -41,7 +41,7 @@ pub fn poll_waveform_system(mut commands: Commands, pending: Option<ResMut<Pendi
 /// Draw one shared waveform across the timeline, beneath its grid and content.
 pub fn draw(ui: &Ui, world: &mut World, rect: Rect) {
     let mut state =
-        SystemState::<(TimelineContext, Option<Res<Waveform>>, Res<Offset>)>::new(world);
+        SystemState::<(TimelineContext, Option<Res<Waveform>>, Single<&Offset>)>::new(world);
     let Ok((ctx, waveform, offset)) = state.get(world) else {
         return;
     };
@@ -131,7 +131,7 @@ mod tests {
                     10.0, 30.0, 800.0, 630.0,
                 )));
                 world.insert_resource(ChartTime(1.95 - offset_ms / 1000.0));
-                world.insert_resource(Offset(offset_ms));
+                world.spawn(Offset(offset_ms));
                 world.insert_resource(AudioDuration(std::time::Duration::from_secs(4)));
                 world.insert_resource(Waveform::new(impulse()));
                 let mut state = SystemState::<TimelineContext>::new(&mut world);

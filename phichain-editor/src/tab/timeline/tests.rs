@@ -80,7 +80,7 @@ fn world_with_badges() -> World {
         show_waveform: false,
         ..Default::default()
     });
-    world.insert_resource(Offset(0.0));
+    world.spawn(Offset(0.0));
     world.insert_resource(ChartTime(0.0));
     world.insert_resource(AudioDuration(Duration::from_secs(60)));
     world.init_resource::<TimelineDragSelection>();

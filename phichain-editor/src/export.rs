@@ -5,7 +5,8 @@ use crate::hotkey::Hotkey;
 use crate::notification::{ToastsExt, ToastsStorage};
 use crate::project::Project;
 use anyhow::Context;
-use bevy::prelude::{App, KeyCode, On, Plugin, Res, ResMut, Result, World};
+use bevy::prelude::{App, KeyCode, On, Plugin, Res, ResMut, Result, Single, World};
+use phichain_chart::project::ProjectMeta;
 use phichain_chart::serialization::PhichainChart;
 use phichain_format::official::OfficialChart;
 use phichain_format::official::OfficialOutputOptions;
@@ -71,7 +72,12 @@ fn get_export_path(path: &Path, index: usize) -> Option<PathBuf> {
     }
 }
 
-fn export(path: &Path, project: &Project, chart_string: &str) -> anyhow::Result<PathBuf> {
+fn export(
+    path: &Path,
+    project: &Project,
+    meta: &ProjectMeta,
+    chart_string: &str,
+) -> anyhow::Result<PathBuf> {
     let zip_path = get_export_path(path, 0).context("Failed to get export path")?;
 
     let file = fs::File::create(&zip_path)?;
@@ -89,11 +95,7 @@ Composer: {}
 Illustrator: {}
 Charter: {}
 ",
-        project.meta.name,
-        project.meta.level,
-        project.meta.composer,
-        project.meta.illustrator,
-        project.meta.charter
+        meta.name, meta.level, meta.composer, meta.illustrator, meta.charter
     );
 
     if let Some(illustration_path) = project.path.illustration_path() {
@@ -140,23 +142,28 @@ fn read_project_chart(project: &Project) -> anyhow::Result<PhichainChart> {
     Ok(PhichainChart::from_json_str(&json)?)
 }
 
-fn export_official(path: &Path, project: &Project) -> anyhow::Result<PathBuf> {
+fn export_official(
+    path: &Path,
+    project: &Project,
+    meta: &ProjectMeta,
+) -> anyhow::Result<PathBuf> {
     let chart = read_project_chart(project)?;
     let official = OfficialChart::from_phichain(chart, &OfficialOutputOptions::default())?;
 
-    export(path, project, &serde_json::to_string(&official)?)
+    export(path, project, meta, &serde_json::to_string(&official)?)
 }
 
 fn export_official_observer(
     event: On<PickedFile<ExportOfficialPick>>,
     project: Res<Project>,
+    meta: Single<&ProjectMeta>,
     mut toasts: ResMut<ToastsStorage>,
 ) {
     let Some(ref path) = event.event().path else {
         return;
     };
 
-    match export_official(path, &project) {
+    match export_official(path, &project, &meta) {
         Ok(path) => {
             toasts.success(t!("export.official.success", path = path.to_string_lossy()));
         }
@@ -166,23 +173,24 @@ fn export_official_observer(
     }
 }
 
-fn export_rpe(path: &Path, project: &Project) -> anyhow::Result<PathBuf> {
+fn export_rpe(path: &Path, project: &Project, meta: &ProjectMeta) -> anyhow::Result<PathBuf> {
     let chart = read_project_chart(project)?;
     let rpe = RpeChart::from_phichain(chart, &())?;
 
-    export(path, project, &serde_json::to_string(&rpe)?)
+    export(path, project, meta, &serde_json::to_string(&rpe)?)
 }
 
 fn export_rpe_observer(
     event: On<PickedFile<ExportRpePick>>,
     project: Res<Project>,
+    meta: Single<&ProjectMeta>,
     mut toasts: ResMut<ToastsStorage>,
 ) {
     let Some(ref path) = event.event().path else {
         return;
     };
 
-    match export_rpe(path, &project) {
+    match export_rpe(path, &project, &meta) {
         Ok(path) => {
             toasts.success(t!("export.rpe.success", path = path.to_string_lossy()));
         }
@@ -195,7 +203,7 @@ fn export_rpe_observer(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::project::{ProjectMeta, ProjectPath};
+    use crate::project::ProjectPath;
     use tempfile::TempDir;
 
     const V6_CHART: &str = r#"{
@@ -230,11 +238,9 @@ mod tests {
         fs::write(project_dir.join("chart.json"), V6_CHART).unwrap();
         let project = Project {
             path: ProjectPath(project_dir),
-            meta: ProjectMeta::default(),
-            id: uuid::Uuid::new_v4(),
         };
 
-        let zip_path = export_official(&export_dir, &project).unwrap();
+        let zip_path = export_official(&export_dir, &project, &ProjectMeta::default()).unwrap();
 
         let mut archive = zip::ZipArchive::new(fs::File::open(zip_path).unwrap()).unwrap();
         let chart = archive.by_name("chart.json").unwrap();

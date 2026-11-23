@@ -6,7 +6,7 @@ use bevy::tasks::futures_lite::future;
 use bevy::tasks::{block_on, AsyncComputeTaskPool, IoTaskPool, Task};
 use bevy_kira_audio::prelude::StaticSoundData;
 use image::{DynamicImage, ImageResult};
-use phichain_chart::project::Project;
+use phichain_chart::project::{Project, ProjectMeta, ReadMetaError};
 use phichain_chart::serialization::{ParseChartError, PhichainChart};
 use std::time::{Duration, Instant};
 use thiserror::Error;
@@ -15,6 +15,7 @@ pub struct ProjectData {
     pub duration: Duration,
     pub project: Project,
     pub chart: PhichainChart,
+    meta: ProjectMeta,
     illustration: Option<ImageResult<DynamicImage>>,
     sound: StaticSoundData,
 }
@@ -31,6 +32,10 @@ pub enum LoadProjectError {
     CannotOpenChart(#[from] std::io::Error),
     #[error("invalid chart")]
     InvalidChart(#[from] serde_json::Error),
+    #[error("cannot open meta")]
+    CannotOpenMeta(std::io::Error),
+    #[error("invalid meta")]
+    InvalidMeta(serde_json::Error),
     #[error("duplicate object ID: {0}")]
     DuplicateId(uuid::Uuid),
     #[error("migration failed")]
@@ -45,6 +50,15 @@ impl From<ParseChartError> for LoadProjectError {
             ParseChartError::InvalidChart(error) => Self::InvalidChart(error),
             ParseChartError::DuplicateId(id) => Self::DuplicateId(id),
             ParseChartError::MigrationFailed(error) => Self::MigrationFailed(error),
+        }
+    }
+}
+
+impl From<ReadMetaError> for LoadProjectError {
+    fn from(error: ReadMetaError) -> Self {
+        match error {
+            ReadMetaError::CannotOpen(error) => Self::CannotOpenMeta(error),
+            ReadMetaError::Invalid(error) => Self::InvalidMeta(error),
         }
     }
 }
@@ -88,6 +102,7 @@ pub fn load_project(project: &Project, commands: &mut Commands) {
         let json = std::fs::read_to_string(project.path.chart_path())?;
         let chart = PhichainChart::from_json_str(&json)?;
         drop(json);
+        let meta = project.path.read_meta()?;
 
         let illustration = match illustration_task {
             Some(task) => Some(task.await),
@@ -99,6 +114,7 @@ pub fn load_project(project: &Project, commands: &mut Commands) {
             duration: start.elapsed(),
             project,
             chart,
+            meta,
             illustration,
             sound,
         })
@@ -123,6 +139,7 @@ pub fn handle_tasks_system(
                         duration,
                         project,
                         chart,
+                        meta,
                         illustration,
                         sound,
                     } = data;
@@ -134,7 +151,7 @@ pub fn handle_tasks_system(
                         load_illustration(illustration, &mut commands);
                     }
 
-                    crate::loader::load(chart, &mut commands);
+                    crate::loader::load(chart, meta, &mut commands);
 
                     commands.trigger(ProjectLoadingResult(Ok(LoadedProject {
                         duration,

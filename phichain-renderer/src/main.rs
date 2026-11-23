@@ -122,6 +122,7 @@ fn setup(
     adapter_info: Option<Res<RenderAdapterInfo>>,
 ) {
     let project = Project::open(args.path.clone().into()).expect("failed to open project");
+    let meta = project.path.read_meta().expect("failed to read project meta");
     let music_duration = utils::audio_duration(
         project
             .path
@@ -172,7 +173,7 @@ fn setup(
     *game_config = args
         .game
         .clone()
-        .into_game_config(project.meta.name.clone(), project.meta.level.clone());
+        .into_game_config(meta.name, meta.level);
 
     // Game UI reads [`AudioDuration`] to render the progress bar;
     // the renderer does not go through phichain_game::audio::load_audio, so insert it here manually.

@@ -347,11 +347,11 @@ error:
   open_project:
     label: プロジェクトの読み込み中にエラーが発生しました
     missing_file: '%{file} が見つかりません'
-    cannot_open_meta: 'meta.json を開けません: %{error}'
-    invalid_meta: '無効な meta.json です: %{error}'
   load_project:
     cannot_open_chart: 'chart.json を開けません: %{error}'
     invalid_chart: '無効な chart.json です: %{error}'
+    cannot_open_meta: 'meta.json を開けません: %{error}'
+    invalid_meta: '無効な meta.json です: %{error}'
     duplicate_id: 'chart.json に重複したオブジェクト ID %{id} があります'
     migration_failed: 'マイグレーションに失敗しました: %{error}'
     cannot_load_audio: 'オーディオの読み込みに失敗しました: %{error}'

@@ -75,6 +75,19 @@ pub fn load_illustration(image: DynamicImage, commands: &mut Commands) {
     });
 }
 
+pub fn unload_illustration(world: &mut World) {
+    let entities: Vec<_> = world
+        .query_filtered::<Entity, With<Illustration>>()
+        .iter(world)
+        .collect();
+    for entity in entities {
+        world.despawn(entity);
+    }
+    if let Some(IllustrationAssetId(id)) = world.remove_resource::<IllustrationAssetId>() {
+        world.resource_mut::<Assets<Image>>().remove(id);
+    }
+}
+
 fn update_alpha_system(mut query: Query<&mut Sprite, With<Illustration>>) -> Result {
     let mut illustration = query.single_mut()?;
     illustration.color.set_alpha(ILLUSTRATION_ALPHA);

@@ -347,11 +347,11 @@ error:
   open_project:
     label: 載入專案時發生錯誤
     missing_file: 缺少 %{file}
-    cannot_open_meta: 無法開啟 meta.json：%{error}
-    invalid_meta: 無效的 meta.json：%{error}
   load_project:
     cannot_open_chart: 無法開啟 chart.json：%{error}
     invalid_chart: 無效的 chart.json：%{error}
+    cannot_open_meta: 無法開啟 meta.json：%{error}
+    invalid_meta: 無效的 meta.json：%{error}
     duplicate_id: chart.json 中存在重複的物件 ID：%{id}
     migration_failed: 遷移失敗：%{error}
     cannot_load_audio: 無法載入音訊：%{error}

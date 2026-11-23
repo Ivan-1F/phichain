@@ -12,7 +12,7 @@ use bevy_persistent::Persistent;
 use phichain_chart::event::LineEvent;
 use phichain_chart::line::Line;
 use phichain_chart::note::Note;
-use phichain_chart::project::Project;
+use phichain_chart::id::ProjectId;
 use phichain_telemetry::adapter::Adapter;
 use phichain_telemetry::hardware::Hardware;
 use phichain_telemetry::payload::{PhichainMeta, TelemetryPayload};
@@ -81,7 +81,7 @@ fn handle_push_telemetry_event_system(
     time: Res<Time>,
     mut telemetry_manager: ResMut<TelemetryManager>,
 
-    project: Option<Res<Project>>,
+    project: Option<Single<&ProjectId>>,
     note_query: Query<&Note>,
     line_query: Query<&Line>,
     event_query: Query<&LineEvent>,
@@ -89,7 +89,7 @@ fn handle_push_telemetry_event_system(
     for event in events.read() {
         let project_info = if let Some(ref project) = project {
             json!({
-                "id": project.id,
+                "id": **project,
                 "notes": note_query.iter().len(),
                 "lines": line_query.iter().len(),
                 "events": event_query.iter().len(),

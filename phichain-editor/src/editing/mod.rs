@@ -16,7 +16,6 @@ mod description;
 pub mod history;
 pub(crate) mod line;
 mod moving;
-pub(crate) mod project_settings;
 #[cfg(test)]
 mod tests;
 
@@ -32,7 +31,6 @@ impl Plugin for EditingPlugin {
             .add_plugins(create_event::CreateEventPlugin)
             .add_plugins(moving::MovingPlugin)
             .add_plugins(line::LineEditingPlugin)
-            .add_plugins(project_settings::ProjectSettingsPlugin)
             .add_action(
                 "phichain.undo",
                 undo_system,

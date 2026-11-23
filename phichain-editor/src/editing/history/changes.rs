@@ -3,6 +3,7 @@ use crate::id_index::IdIndex;
 use bevy::ecs::component::Immutable;
 use bevy::ecs::entity::EntityMapper;
 use bevy::ecs::reflect::{AppTypeRegistry, ReflectComponent};
+use bevy::ecs::resource::IsResource;
 use bevy::prelude::*;
 use bevy::reflect::{CreateTypeData, GetTypeRegistration, TypePath};
 use phichain_chart::event::LineEvent;
@@ -75,7 +76,7 @@ pub(super) struct PendingChanges {
 
 fn record_add<T: Component + Reflect>(
     event: On<Add<T>>,
-    query: Query<EntityRef, Without<Recorder>>,
+    query: Query<EntityRef, Without<IsResource>>,
     registry: Res<Registry>,
     index: Res<IdIndex>,
     mut recorder: ResMut<Recorder>,
@@ -91,7 +92,7 @@ fn record_add<T: Component + Reflect>(
 
 fn record_replace<T: Component + Reflect + Clone>(
     event: On<Discard<T>>,
-    query: Query<EntityRef, Without<Recorder>>,
+    query: Query<EntityRef, Without<IsResource>>,
     registry: Res<Registry>,
     index: Res<IdIndex>,
     mut recorder: ResMut<Recorder>,
