@@ -153,13 +153,21 @@ fn forward_pause_toggle_request_system(
     }
 }
 
-/// Use ArrowLeft and ArrowRight to control the progress
-fn progress_control_system(hotkey: HotkeyContext, mut events: MessageWriter<Seek>) {
+/// Seconds of chart time per second of holding the forward or backward hotkey
+const HOTKEY_SEEK_SPEED: f32 = 1.2;
+
+/// Hold the forward or backward hotkey to move the progress
+fn progress_control_system(
+    hotkey: HotkeyContext,
+    time: Res<Time>,
+    mut events: MessageWriter<Seek>,
+) {
+    let delta = HOTKEY_SEEK_SPEED * time.delta_secs();
     if hotkey.pressed(TimingHotkeys::Backward) {
-        events.write(Seek(-0.02));
+        events.write(Seek(-delta));
     }
     if hotkey.pressed(TimingHotkeys::Forward) {
-        events.write(Seek(0.02));
+        events.write(Seek(delta));
     }
 }
 

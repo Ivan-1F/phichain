@@ -9,25 +9,39 @@ use bevy_kira_audio::prelude::*;
 use bevy_persistent::prelude::*;
 use phichain_game::audio::{AudioDuration, InstanceHandle};
 
-/// Accumulated time delta (in seconds) for pending seek operations
+/// How fast a smoothed seek closes the distance to its target, 16.7% per frame at 60 fps
+const SMOOTH_SEEK_DECAY_RATE: f32 = 11.0;
+
+/// A smoothed seek closer than this to its target arrives
+const SMOOTH_SEEK_ARRIVAL_SECS: f32 = 1e-4;
+
+/// The relative seek in progress
 ///
-/// When timeline_smooth_seeking is enabled, the delta is applied gradually;
-/// when disabled, it's applied immediately.
-#[derive(Resource)]
-pub struct SeekDeltaTime(f32);
+/// While paused with timeline smooth seeking enabled, the shown time moves towards the target over a few frames and the audio seeks once it arrives. Otherwise it arrives in the frame it is requested.
+#[derive(Resource, Default)]
+struct PendingSeek(Option<SmoothSeek>);
+
+struct SmoothSeek {
+    target: f32,
+    /// Smoothed instead of the shown time, so it keeps its precision as it approaches zero
+    remaining: f32,
+}
 
 pub struct AudioPlugin;
 
 impl Plugin for AudioPlugin {
     fn build(&self, app: &mut App) {
-        app.insert_resource(SeekDeltaTime(0.0))
+        app.init_resource::<PendingSeek>()
             .add_plugins(bevy_kira_audio::AudioPlugin)
             .add_systems(
                 Update,
                 (
-                    handle_seek_system,
-                    handle_seek_to_system,
-                    update_seek_system,
+                    (
+                        handle_seek_system,
+                        handle_seek_to_system,
+                        update_seek_system,
+                    )
+                        .chain(),
                     update_volume_system,
                     update_playback_rate_system,
                     auto_pause_at_end_system,
@@ -104,71 +118,73 @@ fn sync_playback_state_system(
     }
 }
 
-/// Apply accumulated [`SeekDeltaTime`] to [`Timing`] and the audio instance
+/// Accumulates relative seeks into [`PendingSeek`], clamped to the audio
+fn handle_seek_system(
+    mut events: MessageReader<Seek>,
+    timing: Res<Timing>,
+    audio_duration: Res<AudioDuration>,
+    mut pending: ResMut<PendingSeek>,
+) {
+    let max_time = audio_duration.0.as_secs_f32();
+    for Seek(delta) in events.read() {
+        let seek = pending.0.get_or_insert(SmoothSeek {
+            target: timing.now(),
+            remaining: 0.0,
+        });
+        let target = (seek.target + delta).clamp(0.0, max_time);
+        seek.remaining += target - seek.target;
+        seek.target = target;
+    }
+}
+
+/// Seeks immediately, dropping any pending relative seek
+fn handle_seek_to_system(
+    handle: Res<InstanceHandle>,
+    mut audio_instances: ResMut<Assets<AudioInstance>>,
+    mut events: MessageReader<SeekTo>,
+    mut pending: ResMut<PendingSeek>,
+    audio_duration: Res<AudioDuration>,
+
+    mut timing: ResMut<Timing>,
+) {
+    let max_time = audio_duration.0.as_secs_f32();
+    for event in events.read() {
+        let target = event.0.clamp(0.0, max_time);
+        timing.seek_to(target);
+        if let Some(mut instance) = audio_instances.get_mut(&handle.0) {
+            instance.seek_to(target.into());
+        }
+        pending.0 = None;
+    }
+}
+
+/// Moves [`Timing`] towards the [`PendingSeek`] target, and seeks the audio when it arrives
 fn update_seek_system(
     handle: Res<InstanceHandle>,
     paused: Res<Paused>,
     time: Res<Time>,
     settings: Res<Persistent<EditorSettings>>,
-    audio_duration: Res<AudioDuration>,
 
     mut audio_instances: ResMut<Assets<AudioInstance>>,
-    mut seek_delta_time: ResMut<SeekDeltaTime>,
+    mut pending: ResMut<PendingSeek>,
     mut timing: ResMut<Timing>,
 ) {
-    let max_time = audio_duration.0.as_secs_f32();
-    let delta = time.delta_secs();
-    let now = timing.now();
-    let seek_delta = seek_delta_time.0 * delta * 10.;
-    let new_time = (now + seek_delta).clamp(0.0, max_time);
-    timing.seek_to(new_time);
-    seek_delta_time.0 -= seek_delta;
-
-    // Directly seek the audio instance if not paused or if smooth seeking is disabled
-    if (!paused.0 || !settings.general.timeline_smooth_seeking) && seek_delta_time.0.abs() > 0.0 {
-        let final_time = (timing.now() + seek_delta_time.0).clamp(0.0, max_time);
-        timing.seek_to(final_time);
-        if let Some(mut instance) = audio_instances.get_mut(&handle.0) {
-            instance.seek_to(final_time as f64);
+    let Some(seek) = &mut pending.0 else {
+        return;
+    };
+    if paused.0 && settings.general.timeline_smooth_seeking {
+        seek.remaining
+            .smooth_nudge(&0.0, SMOOTH_SEEK_DECAY_RATE, time.delta_secs());
+        if seek.remaining.abs() > SMOOTH_SEEK_ARRIVAL_SECS {
+            timing.seek_to(seek.target - seek.remaining);
+            return;
         }
-        seek_delta_time.0 = 0.0;
     }
-}
-
-/// Accumulates relative seek deltas to [`SeekDeltaTime`]
-///
-/// No immediate seeking occurs here - all timing changes are processed by [`update_seek_system`]
-fn handle_seek_system(
-    mut events: MessageReader<Seek>,
-    mut seek_target_time: ResMut<SeekDeltaTime>,
-) {
-    for event in events.read() {
-        seek_target_time.0 += event.0;
-    }
-}
-
-/// Handles absolute timeline position changes with immediate synchronization
-fn handle_seek_to_system(
-    handle: Res<InstanceHandle>,
-    mut audio_instances: ResMut<Assets<AudioInstance>>,
-    mut events: MessageReader<SeekTo>,
-    mut seek_delta_time: ResMut<SeekDeltaTime>,
-    audio_duration: Res<AudioDuration>,
-
-    mut timing: ResMut<Timing>,
-) {
-    let max_time = audio_duration.0.as_secs_f32();
-
+    timing.seek_to(seek.target);
     if let Some(mut instance) = audio_instances.get_mut(&handle.0) {
-        for event in events.read() {
-            let target = event.0.clamp(0.0, max_time);
-            instance.seek_to(target.into());
-            timing.seek_to(target);
-            if seek_delta_time.0 > 0.0 {
-                seek_delta_time.0 = 0.0;
-            }
-        }
+        instance.seek_to(seek.target.into());
     }
+    pending.0 = None;
 }
 
 fn update_volume_system(
@@ -213,5 +229,99 @@ fn auto_pause_at_end_system(
 
     if timing.now() >= max_time {
         commands.trigger(Pause);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::Duration;
+
+    fn seek_schedule() -> Schedule {
+        let mut schedule = Schedule::default();
+        schedule.add_systems(
+            (
+                handle_seek_system,
+                handle_seek_to_system,
+                update_seek_system,
+            )
+                .chain(),
+        );
+        schedule
+    }
+
+    fn world(settings_dir: &std::path::Path) -> World {
+        let mut world = World::new();
+        world.insert_resource(
+            Persistent::<EditorSettings>::builder()
+                .name("Editor Settings")
+                .format(StorageFormat::Yaml)
+                .path(settings_dir.join("settings.yml"))
+                .default(EditorSettings::default())
+                .build()
+                .unwrap(),
+        );
+        world.insert_resource(Time::<()>::default());
+        world.insert_resource(Paused(true));
+        world.insert_resource(Timing::new());
+        world.insert_resource(AudioDuration(Duration::from_secs(60)));
+        world.insert_resource(InstanceHandle(Handle::default()));
+        world.init_resource::<Assets<AudioInstance>>();
+        world.init_resource::<PendingSeek>();
+        world.init_resource::<Messages<Seek>>();
+        world.init_resource::<Messages<SeekTo>>();
+        world
+    }
+
+    fn frame(world: &mut World, schedule: &mut Schedule) -> f32 {
+        world
+            .resource_mut::<Time>()
+            .advance_by(Duration::from_secs_f32(1.0 / 60.0));
+        schedule.run(world);
+        world.resource_mut::<Messages<Seek>>().update();
+        world.resource_mut::<Messages<SeekTo>>().update();
+        world.resource::<Timing>().now()
+    }
+
+    fn settle(world: &mut World, schedule: &mut Schedule) -> f32 {
+        for _ in 0..120 {
+            frame(world, schedule);
+        }
+        assert!(world.resource::<PendingSeek>().0.is_none());
+        world.resource::<Timing>().now()
+    }
+
+    #[test]
+    fn smoothed_seek_moves_gradually_and_arrives() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut world = world(dir.path());
+        let mut schedule = seek_schedule();
+        world.write_message(Seek(1.0));
+        let first = frame(&mut world, &mut schedule);
+        assert!(0.0 < first && first < 1.0);
+        assert_eq!(settle(&mut world, &mut schedule), 1.0);
+    }
+
+    #[test]
+    fn seeking_back_after_overshooting_the_end_responds_at_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut world = world(dir.path());
+        let mut schedule = seek_schedule();
+        world.write_message(Seek(100.0));
+        world.write_message(Seek(-1.0));
+        assert_eq!(settle(&mut world, &mut schedule), 59.0);
+    }
+
+    #[test]
+    fn seek_to_drops_the_pending_seek() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut world = world(dir.path());
+        let mut schedule = seek_schedule();
+        world.write_message(SeekTo(10.0));
+        frame(&mut world, &mut schedule);
+        world.write_message(Seek(-1.0));
+        frame(&mut world, &mut schedule);
+        world.write_message(SeekTo(5.0));
+        assert_eq!(settle(&mut world, &mut schedule), 5.0);
     }
 }
