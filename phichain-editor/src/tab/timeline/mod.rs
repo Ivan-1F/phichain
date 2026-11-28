@@ -3,7 +3,7 @@ mod tests;
 
 use bevy::prelude::*;
 use bevy_persistent::Persistent;
-use egui::{Event, MouseWheelUnit, TouchPhase, Ui};
+use egui::{Event, Id, MouseWheelUnit, TouchPhase, Ui};
 
 use crate::settings::EditorSettings;
 use crate::timeline::container::{laid_out_timelines, layout_timelines};
@@ -36,29 +36,8 @@ pub fn timeline_tab(In(mut ui): In<Ui>, world: &mut World) {
         return;
     }
 
-    let is_hovering = ui.rect_contains_pointer(clip_rect);
-    if is_hovering {
-        let (scroll_delta, is_command_pressed) = take_timeline_scroll(&ui);
-
-        if scroll_delta != 0.0 {
-            if is_command_pressed {
-                // Ctrl/Command + scroll: adjust timeline zoom
-                let mut timeline_settings = world.resource_mut::<TimelineSettings>();
-                let zoom_factor = if scroll_delta > 0.0 { 1.02 } else { 1.0 / 1.02 };
-                timeline_settings.zoom = (timeline_settings.zoom * zoom_factor).clamp(0.1, 5.0);
-            } else {
-                // normal scroll: seek
-                let settings = world.resource::<Persistent<EditorSettings>>();
-                world.write_message(Seek(
-                    scroll_delta / 5000.0 * settings.general.timeline_scroll_sensitivity,
-                ));
-
-                let settings = world.resource::<Persistent<EditorSettings>>();
-                if settings.general.pause_when_scroll && !world.resource::<Paused>().0 {
-                    world.trigger(Pause);
-                }
-            }
-        }
+    if ui.rect_contains_pointer(clip_rect) {
+        scroll_timeline(&ui, world);
     }
 
     // background
@@ -90,43 +69,85 @@ pub fn timeline_tab(In(mut ui): In<Ui>, world: &mut World) {
     timeline::drag_selection::drag_selection_marquee_ui(&mut ui, world);
 }
 
-fn take_timeline_scroll(ui: &Ui) -> (f32, bool) {
+/// Scroll seeks the chart and zoom scales the timeline
+fn scroll_timeline(ui: &Ui, world: &mut World) {
+    let (scroll, zoom) = timeline_scroll(ui);
+    if zoom != 1.0 {
+        let mut timeline_settings = world.resource_mut::<TimelineSettings>();
+        timeline_settings.zoom = (timeline_settings.zoom * zoom).clamp(0.1, 5.0);
+    }
+    if scroll != 0.0 {
+        let settings = world.resource::<Persistent<EditorSettings>>();
+        world.write_message(Seek(
+            scroll / 5000.0 * settings.general.timeline_scroll_sensitivity,
+        ));
+        let settings = world.resource::<Persistent<EditorSettings>>();
+        if settings.general.pause_when_scroll && !world.resource::<Paused>().0 {
+            world.trigger(Pause);
+        }
+    }
+}
+
+/// A gap between wheel events longer than this starts a new scroll, the same threshold egui uses
+const SCROLL_END_SECS: f64 = 0.15;
+
+#[derive(Clone)]
+struct ScrollState {
+    zoom: bool,
+    last_event: f64,
+}
+
+/// Returns the unsmoothed vertical scroll and the zoom factor of this frame.
+///
+/// A scroll keeps the mode it started with, so pressing Cmd during kinetic scrolling does not turn it into zoom.
+fn timeline_scroll(ui: &Ui) -> (f32, f32) {
     let options = ui.ctx().options(|options| options.input_options);
-    ui.input_mut(|input| {
-        let page_height = input.viewport_rect().height();
-        let mut vertical_scroll = 0.0;
-        // Use unsmoothed wheel input. Playback and timeline zoom handle their own pacing.
-        input.events.retain_mut(|event| {
-            let Event::MouseWheel {
-                unit,
-                delta,
-                phase: TouchPhase::Move,
-                modifiers,
-            } = event
-            else {
-                return true;
-            };
-            let horizontal = modifiers.matches_any(options.horizontal_scroll_modifier);
-            let vertical = modifiers.matches_any(options.vertical_scroll_modifier);
-            if horizontal && !vertical {
-                return true;
-            }
-            let multiplier = match unit {
-                MouseWheelUnit::Point => 1.0,
-                MouseWheelUnit::Line => options.line_scroll_speed,
-                MouseWheelUnit::Page => page_height,
-            };
-            vertical_scroll += multiplier * delta.y;
-            delta.y = 0.0;
-            if vertical && !horizontal {
-                vertical_scroll += multiplier * delta.x;
-                delta.x = 0.0;
-            }
-            delta.x != 0.0
+    let id = Id::new("timeline_scroll");
+    let mut state = ui
+        .data(|data| data.get_temp::<ScrollState>(id))
+        .unwrap_or(ScrollState {
+            zoom: false,
+            last_event: f64::NEG_INFINITY,
         });
-        input.smooth_scroll_delta.y = 0.0;
-        (vertical_scroll, input.modifiers.command)
-    })
+    let result = ui.input(|input| {
+        let mut scroll = 0.0;
+        let mut zoom_scroll = 0.0;
+        let mut zoom = 1.0;
+        for event in &input.events {
+            match event {
+                Event::Zoom(factor) => zoom *= factor,
+                Event::MouseWheel {
+                    unit,
+                    delta,
+                    phase: TouchPhase::Move,
+                    modifiers,
+                } => {
+                    if input.time - state.last_event > SCROLL_END_SECS {
+                        state.zoom = modifiers.matches_any(options.zoom_modifier);
+                    }
+                    state.last_event = input.time;
+                    let delta = delta.y
+                        * match unit {
+                            MouseWheelUnit::Point => 1.0,
+                            MouseWheelUnit::Line => options.line_scroll_speed,
+                            MouseWheelUnit::Page => input.viewport_rect().height(),
+                        };
+                    if state.zoom {
+                        zoom_scroll += delta;
+                    } else {
+                        scroll += delta;
+                    }
+                }
+                _ => {}
+            }
+        }
+        (
+            scroll,
+            zoom * (options.scroll_zoom_speed * zoom_scroll).exp(),
+        )
+    });
+    ui.data_mut(|data| data.insert_temp(id, state));
+    result
 }
 
 #[derive(Resource, Debug)]

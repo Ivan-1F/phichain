@@ -12,48 +12,70 @@ use phichain_chart::{beat::Beat, bpm_list::BpmPoint, offset::Offset};
 use phichain_game::audio::AudioDuration;
 use std::time::Duration;
 
-#[test]
-fn timeline_takes_unsmoothed_wheel_events_once_and_keeps_horizontal_input() {
-    let ctx = Context::default();
-    let wheel = |unit, x, y, modifiers| Event::MouseWheel {
+fn wheel(unit: MouseWheelUnit, x: f32, y: f32, modifiers: Modifiers) -> Event {
+    Event::MouseWheel {
         unit,
         delta: egui::vec2(x, y),
         phase: TouchPhase::Move,
         modifiers,
-    };
+    }
+}
+
+fn scroll_frame(ctx: &Context, time: f64, events: Vec<Event>) -> (f32, f32) {
+    let mut result = None;
     ctx.run_ui(
         RawInput {
-            events: vec![
-                Event::ModifiersChanged(Modifiers::COMMAND),
-                wheel(MouseWheelUnit::Line, 0.0, 2.0, Modifiers::COMMAND),
-                wheel(MouseWheelUnit::Point, 3.0, 5.0, Modifiers::COMMAND),
-                wheel(MouseWheelUnit::Point, 0.0, 7.0, Modifiers::SHIFT),
-            ],
+            time: Some(time),
+            events,
             ..Default::default()
         },
-        |ui| {
-            let line_scroll_speed = ui
-                .ctx()
-                .options(|options| options.input_options.line_scroll_speed);
-            assert_eq!(
-                take_timeline_scroll(ui),
-                (2.0 * line_scroll_speed + 5.0, true)
-            );
-            assert_eq!(take_timeline_scroll(ui), (0.0, true));
-            let remaining = ui.input(|input| {
-                input
-                    .events
-                    .iter()
-                    .filter_map(|event| match event {
-                        Event::MouseWheel { delta, .. } => Some(*delta),
-                        _ => None,
-                    })
-                    .collect::<Vec<_>>()
-            });
-            assert_eq!(remaining, [egui::vec2(3.0, 0.0), egui::vec2(0.0, 7.0)]);
-        },
+        |ui| result = Some(timeline_scroll(ui)),
     )
     .drop_without_applying_deltas();
+    result.unwrap()
+}
+
+#[test]
+fn timeline_scroll_converts_wheel_and_pinch_input() {
+    let scroll = |events| scroll_frame(&Context::default(), 0.0, events);
+    let options = egui::InputOptions::default();
+    assert_eq!(
+        scroll(vec![
+            wheel(MouseWheelUnit::Line, 0.0, 2.0, Modifiers::NONE),
+            wheel(MouseWheelUnit::Point, 3.0, 5.0, Modifiers::NONE),
+        ]),
+        (2.0 * options.line_scroll_speed + 5.0, 1.0)
+    );
+    assert_eq!(
+        scroll(vec![wheel(
+            MouseWheelUnit::Point,
+            0.0,
+            17.0,
+            Modifiers::COMMAND
+        )]),
+        (0.0, (options.scroll_zoom_speed * 17.0).exp())
+    );
+    assert_eq!(scroll(vec![Event::Zoom(1.5)]), (0.0, 1.5));
+}
+
+#[test]
+fn a_scroll_keeps_the_mode_it_started_with() {
+    let ctx = Context::default();
+    let wheel = |modifiers| vec![wheel(MouseWheelUnit::Point, 0.0, 10.0, modifiers)];
+    assert_eq!(scroll_frame(&ctx, 0.0, wheel(Modifiers::NONE)), (10.0, 1.0));
+    assert_eq!(
+        scroll_frame(&ctx, 0.1, wheel(Modifiers::COMMAND)),
+        (10.0, 1.0)
+    );
+    assert_eq!(
+        scroll_frame(&ctx, 0.2, wheel(Modifiers::COMMAND)),
+        (10.0, 1.0)
+    );
+    let zoom = egui::InputOptions::default().scroll_zoom_speed * 10.0;
+    assert_eq!(
+        scroll_frame(&ctx, 0.4, wheel(Modifiers::COMMAND)),
+        (0.0, zoom.exp())
+    );
 }
 
 fn world_with_badges() -> World {
