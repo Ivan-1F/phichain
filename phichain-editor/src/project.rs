@@ -268,10 +268,7 @@ fn unload_project_system(
         phichain_game::loader::unload(world);
         world.remove_resource::<crate::selection::SelectedLine>();
 
-        // reset editor timing
-        use crate::timing::Timing;
-        world.resource_mut::<phichain_game::ChartTime>().0 = 0.0;
-        world.resource_mut::<Timing>().seek_to(0.0);
+        crate::timing::reset(world);
     }
     Ok(())
 }
