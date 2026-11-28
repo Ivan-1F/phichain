@@ -142,7 +142,6 @@ mod tests {
     use crate::id_index::IdIndexPlugin;
     use crate::tab::timeline::TimelineViewport;
     use crate::timeline::settings::TimelineSettings;
-    use crate::timing::ChartTime;
     use bevy::ecs::system::SystemState;
     use bevy::prelude::*;
     use egui::{Context, Event, Id, Modifiers, PointerButton, Pos2, RawInput, Rect};
@@ -150,6 +149,7 @@ mod tests {
     use phichain_chart::note::NoteKind;
     use phichain_game::audio::AudioDuration;
     use phichain_game::bpm::BpmPlugin;
+    use phichain_game::ChartTime;
     use std::time::Duration;
 
     fn frame(app: &mut App, ctx: &Context, entity: Entity, events: Vec<Event>) -> Rect {

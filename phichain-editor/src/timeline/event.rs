@@ -6,7 +6,7 @@ use crate::timeline::container::TimelineRect;
 use crate::timeline::pending::PendingOf;
 use crate::timeline::target::{target_name, TimelineOf, TimelineTargets};
 use crate::timeline::{TimelineContext, LANE_LINE_OPACITY};
-use crate::timing::{ChartTime, SeekTo};
+use crate::timing::SeekTo;
 use crate::ui::widgets::beat_range_drag_zone::BeatRangeDragZone;
 use bevy::platform::collections::HashMap;
 use bevy::prelude::{Component, DetectChanges, Entity, In, Local, MessageWriter, Query, Res};
@@ -16,6 +16,7 @@ use phichain_chart::event::{LineEvent, LineEventKind, LineEventValue};
 use phichain_chart::line::Line;
 use phichain_game::bpm::BpmIndex;
 use phichain_game::event::{EventIndex, EventOf, EventTrack};
+use phichain_game::ChartTime;
 use std::sync::Arc;
 
 #[derive(Component, Debug, Clone, Copy)]

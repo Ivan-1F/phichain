@@ -15,7 +15,6 @@ use crate::timeline::note::NoteTimeline;
 use crate::timeline::pending::{PendingOf, PendingPlugin};
 use crate::timeline::settings::TimelineSettings;
 use crate::timeline::target::TimelineOf;
-use crate::timing::ChartTime;
 use bevy::prelude::*;
 use phichain_chart::beat::Beat;
 use phichain_chart::bpm_list::BpmPoint;
@@ -25,6 +24,7 @@ use phichain_chart::note::{Note, NoteKind};
 use phichain_game::audio::AudioDuration;
 use phichain_game::bpm::BpmPlugin;
 use phichain_game::event::EventOf;
+use phichain_game::ChartTime;
 use phichain_game::Pending;
 
 fn editing_test_app() -> (App, Entity) {

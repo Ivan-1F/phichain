@@ -98,7 +98,7 @@ fn redo(app: &mut App) {
 fn bpm_app() -> App {
     let mut app = app();
     app.add_plugins(phichain_game::bpm::BpmPlugin)
-        .insert_resource(crate::timing::ChartTime(0.0))
+        .insert_resource(phichain_game::ChartTime(0.0))
         .init_resource::<crate::timeline::settings::TimelineSettings>();
     app
 }
@@ -181,7 +181,7 @@ fn bpm_create_uses_the_chart_playhead_with_offset_and_grid_snapping() {
         timing.seek_to(audio_time);
         app.insert_resource(timing);
         // TimingPlugin supplies the offset-adjusted time shared by the timeline.
-        app.world_mut().resource_mut::<crate::timing::ChartTime>().0 =
+        app.world_mut().resource_mut::<phichain_game::ChartTime>().0 =
             audio_time - offset_ms / 1000.0;
         open_document(app.world_mut());
         let ctx = Context::default();
@@ -209,7 +209,7 @@ fn bpm_create_uses_the_chart_playhead_with_offset_and_grid_snapping() {
 fn bpm_create_falls_back_after_the_last_point_when_the_playhead_is_before_zero_or_occupied() {
     for chart_time in [-1.0, 0.0] {
         let mut app = bpm_app();
-        app.world_mut().resource_mut::<crate::timing::ChartTime>().0 = chart_time;
+        app.world_mut().resource_mut::<phichain_game::ChartTime>().0 = chart_time;
         app.world_mut().spawn(BpmPoint::new(Beat::ZERO, 120.0));
         app.world_mut().spawn(BpmPoint::new(Beat::from(4.0), 150.0));
         app.world_mut().spawn(BpmPoint::new(Beat::from(8.0), 180.0));
@@ -653,7 +653,7 @@ fn timeline_resources(app: &mut App) {
         zoom: 0.5,
         ..Default::default()
     })
-    .insert_resource(crate::timing::ChartTime(0.0))
+    .insert_resource(phichain_game::ChartTime(0.0))
     .insert_resource(crate::tab::timeline::TimelineViewport(
         bevy::math::Rect::from_corners(Vec2::ZERO, Vec2::new(600.0, 800.0)),
     ))

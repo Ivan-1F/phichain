@@ -9,18 +9,11 @@ use bevy_kira_audio::AudioInstance;
 use bevy_persistent::Persistent;
 use phichain_chart::offset::Offset;
 use phichain_game::audio::InstanceHandle;
-
-/// Represents the current time in seconds
-#[derive(Resource)]
-pub struct ChartTime(pub f32);
+use phichain_game::{ChartTime, Paused};
 
 /// While present, chart time runs on Bevy's clock alone, without syncing to the audio position
 #[derive(Resource)]
 pub struct NoAudioSync;
-
-/// Represents if the editor is paused
-#[derive(Resource)]
-pub struct Paused(pub bool);
 
 /// Pause the chart
 #[derive(Event, Default)]
@@ -56,9 +49,7 @@ pub struct TimingPlugin;
 
 impl Plugin for TimingPlugin {
     fn build(&self, app: &mut App) {
-        app.insert_resource(ChartTime(0.0))
-            .insert_resource(Paused(true))
-            .add_message::<Seek>()
+        app.add_message::<Seek>()
             .add_message::<SeekTo>()
             .add_hotkey(
                 TimingHotkeys::Backward,
@@ -259,7 +250,7 @@ impl Timing {
     }
 }
 
-/// Update [`phichain_game::ChartTime`] (for `phichain-game`) and [`ChartTime`] (for `phichain-editor`) with [`Timing`]
+/// Update [`ChartTime`] with [`Timing`]
 ///
 /// This will run on [`PreUpdate`], before [`phichain_game::GameSet`]
 pub fn update_time_system(
@@ -271,7 +262,6 @@ pub fn update_time_system(
     offset: Single<&Offset>,
 
     mut chart_time: ResMut<ChartTime>,
-    mut game_time: ResMut<phichain_game::ChartTime>,
     no_audio_sync: Option<Res<NoAudioSync>>,
 ) {
     timing.set_speed(settings.audio.playback_rate);
@@ -285,6 +275,5 @@ pub fn update_time_system(
         let now = timing.now() - offset.0 / 1000.0;
 
         chart_time.0 = now;
-        game_time.0 = now;
     }
 }

@@ -3,7 +3,6 @@ use crate::editing::history::Edits;
 use crate::hotkey::modifier::Modifier;
 use crate::hotkey::Hotkey;
 use crate::selection::SelectedLine;
-use crate::timing::ChartTime;
 use bevy::prelude::*;
 use num::Rational32;
 use phichain_chart::beat::Beat;
@@ -13,6 +12,7 @@ use phichain_chart::serialization::SerializedLine;
 use phichain_game::bpm::BpmIndex;
 use phichain_game::event::EventIndex;
 pub(crate) use phichain_game::loader::load_line as spawn_line;
+use phichain_game::ChartTime;
 use phichain_game::Pending;
 
 pub struct LineEditingPlugin;

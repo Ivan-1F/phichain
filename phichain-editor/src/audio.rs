@@ -2,12 +2,13 @@ use crate::settings::EditorSettings;
 use crate::timing::{SeekTo, Timing};
 use crate::{
     project::project_loaded,
-    timing::{Pause, Paused, Resume, Seek},
+    timing::{Pause, Resume, Seek},
 };
 use bevy::prelude::*;
 use bevy_kira_audio::prelude::*;
 use bevy_persistent::prelude::*;
 use phichain_game::audio::{AudioDuration, InstanceHandle};
+use phichain_game::Paused;
 
 /// How fast a smoothed seek closes the distance to its target, 16.7% per frame at 60 fps
 const SMOOTH_SEEK_DECAY_RATE: f32 = 11.0;
@@ -66,27 +67,13 @@ impl Plugin for AudioPlugin {
 }
 
 // TODO: move this to separate plugin
-fn pause_observer(
-    _: On<Pause>,
-
-    mut paused: ResMut<Paused>,
-    mut game_paused: ResMut<phichain_game::Paused>,
-    mut timing: ResMut<Timing>,
-) {
+fn pause_observer(_: On<Pause>, mut paused: ResMut<Paused>, mut timing: ResMut<Timing>) {
     paused.0 = true;
-    game_paused.0 = true;
     timing.pause();
 }
 
-fn resume_observer(
-    _: On<Resume>,
-
-    mut paused: ResMut<Paused>,
-    mut game_paused: ResMut<phichain_game::Paused>,
-    mut timing: ResMut<Timing>,
-) {
+fn resume_observer(_: On<Resume>, mut paused: ResMut<Paused>, mut timing: ResMut<Timing>) {
     paused.0 = false;
-    game_paused.0 = false;
     timing.resume();
 }
 

@@ -6,10 +6,10 @@ use crate::timeline::kind::TimelineKindRegistrationExt;
 use crate::timeline::note::NoteTimeline;
 use crate::timeline::settings::TimelineSettings;
 use crate::timeline::target::FollowSelectedLine;
-use crate::timing::ChartTime;
 use egui::{Context, Event, Id, Modifiers, PointerButton, Pos2, RawInput, Rect};
 use phichain_chart::{beat::Beat, bpm_list::BpmPoint, offset::Offset};
 use phichain_game::audio::AudioDuration;
+use phichain_game::ChartTime;
 use std::time::Duration;
 
 fn wheel(unit: MouseWheelUnit, x: f32, y: f32, modifiers: Modifiers) -> Event {

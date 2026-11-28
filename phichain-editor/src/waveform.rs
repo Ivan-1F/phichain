@@ -96,12 +96,12 @@ mod tests {
     use super::*;
     use crate::tab::timeline::TimelineViewport;
     use crate::timeline::settings::TimelineSettings;
-    use crate::timing::ChartTime;
     use bevy_kira_audio::prelude::Frame;
     use phichain_chart::beat::Beat;
     use phichain_chart::bpm_list::BpmPoint;
     use phichain_game::audio::AudioDuration;
     use phichain_game::bpm::BpmPlugin;
+    use phichain_game::ChartTime;
 
     fn impulse() -> StaticSoundData {
         let mut frames = vec![Frame::from_mono(0.0); 4096];

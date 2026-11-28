@@ -23,7 +23,6 @@ use crate::timeline::note::{
 };
 use crate::timeline::pending::PendingPlugin;
 use crate::timeline::settings::TimelineSettings;
-use crate::timing::ChartTime;
 use bevy::app::{App, Plugin};
 use bevy::ecs::system::SystemParam;
 use bevy::math::Vec2;
@@ -32,6 +31,7 @@ use phichain_chart::beat;
 use phichain_chart::beat::Beat;
 use phichain_game::audio::AudioDuration;
 use phichain_game::bpm::BpmIndex;
+use phichain_game::ChartTime;
 
 /// Opacity of the vertical lane separator lines on timelines
 pub const LANE_LINE_OPACITY: f32 = 40.0 / 255.0;

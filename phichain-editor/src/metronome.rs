@@ -1,7 +1,6 @@
 use crate::action::ActionRegistrationExt;
 use crate::hotkey::Hotkey;
 use crate::settings::EditorSettings;
-use crate::timing::{ChartTime, Paused};
 use bevy::prelude::*;
 use bevy_kira_audio::prelude::*;
 use bevy_persistent::Persistent;
@@ -9,6 +8,7 @@ use phichain_assets::EditorAudioAssets;
 use phichain_chart::beat;
 use phichain_game::bpm::BpmIndex;
 use phichain_game::GameSet;
+use phichain_game::{ChartTime, Paused};
 
 #[derive(Resource, Debug, Default)]
 struct MetronomeState {

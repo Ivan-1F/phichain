@@ -10,9 +10,10 @@ use crate::timeline::container::{laid_out_timelines, layout_timelines};
 use crate::timeline::kind::timeline_ui;
 use crate::timeline::pending_status::pending_status_ui;
 use crate::timeline::settings::TimelineSettings;
-use crate::timing::{Pause, Paused, Seek};
+use crate::timing::{Pause, Seek};
 use crate::{timeline, waveform};
 use phichain_chart::note::Note;
+use phichain_game::Paused;
 
 pub fn timeline_tab(In(mut ui): In<Ui>, world: &mut World) {
     let clip_rect = ui.clip_rect();

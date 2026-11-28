@@ -7,8 +7,7 @@ use phichain_game::bpm::BpmIndex;
 
 use crate::project::project_loaded;
 use crate::settings::EditorSettings;
-use crate::timing::ChartTime;
-use crate::timing::Paused;
+use phichain_game::{ChartTime, Paused};
 
 pub struct HitSoundPlugin;
 

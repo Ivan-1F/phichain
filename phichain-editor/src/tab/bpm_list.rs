@@ -1,6 +1,5 @@
 use crate::editing::history::Edits;
 use crate::timeline::settings::TimelineSettings;
-use crate::timing::ChartTime;
 use crate::ui::accessibility::AccessibleName;
 use crate::ui::widgets::beat_value::BeatValue;
 use bevy::prelude::*;
@@ -9,6 +8,7 @@ use phichain_chart::beat::Beat;
 use phichain_chart::bpm_list::BpmPoint;
 use phichain_chart::id::BpmPointId;
 use phichain_game::bpm::BpmIndex;
+use phichain_game::ChartTime;
 
 pub fn bpm_list_tab(
     In(mut ui): In<Ui>,
