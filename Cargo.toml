@@ -63,7 +63,6 @@ bevy = { version = "0.20.1", default-features = false, features = [
     "bevy_window",
     "bevy_winit",
     "reflect_auto_register",
-    "complex_script_segmentation",
     "custom_cursor",
     "default_font",
     "hdr",
