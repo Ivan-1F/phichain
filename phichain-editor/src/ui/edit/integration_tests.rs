@@ -755,10 +755,15 @@ fn event_timeline_applies_handle_edits_and_undo_restores_the_range() {
         .id();
     open_document(app.world_mut());
     let ctx = Context::default();
-    let mut state: SystemState<TimelineContext> = SystemState::new(app.world_mut());
-    let timeline = state.get_mut(app.world_mut()).unwrap();
-    let y = timeline.beat_to_y(original.end_beat);
-    let target_y = timeline.beat_to_y(Beat::from(4.0));
+    let (y, target_y) = app
+        .world_mut()
+        .run_system_once(move |timeline: TimelineContext| {
+            (
+                timeline.beat_to_y(original.end_beat),
+                timeline.beat_to_y(Beat::from(4.0)),
+            )
+        })
+        .unwrap();
     let pos = egui::pos2(60.0, y + 2.0);
     let end = egui::pos2(60.0, target_y + 2.0);
     let event_timeline = app

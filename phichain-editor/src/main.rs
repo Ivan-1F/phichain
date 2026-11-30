@@ -81,6 +81,7 @@ use crate::telemetry::TelemetryPlugin;
 use crate::timeline::TimelinePlugin;
 use crate::timing::TimingPlugin;
 use crate::translation::TranslationPlugin;
+use crate::ui::system::RunUiExt;
 use crate::ui::UiPlugin;
 use crate::zoom::ZoomPlugin;
 use bevy::camera::visibility::RenderLayers;
@@ -320,7 +321,10 @@ fn ui_system(world: &mut World) {
                 .grow(20.0),
         );
 
-        quick_action(ui, world);
+        if let Err(error) = world.run_ui_cached(quick_action, ui) {
+            error_once!("Failed to show quick actions: {error}");
+            ui.colored_label(ui.visuals().error_fg_color, error.to_string());
+        }
 
         ui.add_space(1.0);
     });

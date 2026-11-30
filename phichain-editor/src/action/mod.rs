@@ -1,7 +1,7 @@
 use crate::hotkey::{Hotkey, HotkeyContext, HotkeyExt};
 use crate::identifier::Identifier;
 use crate::telemetry::PushTelemetry;
-use bevy::ecs::system::{BoxedSystem, SystemState};
+use bevy::ecs::system::BoxedSystem;
 use bevy::log;
 use bevy::prelude::*;
 use indexmap::IndexMap;
@@ -127,25 +127,15 @@ impl ActionRegistrationExt for App {
     }
 }
 
-fn handle_action_hotkey_system(world: &mut World) {
-    let mut state: SystemState<(HotkeyContext, Res<ActionRegistry>)> = SystemState::new(world);
-    let Ok((hotkey, registry)) = state.get_mut(world) else {
-        return;
-    };
-    let mut actions_to_run = vec![];
-
+fn handle_action_hotkey_system(
+    hotkey: HotkeyContext,
+    registry: Res<ActionRegistry>,
+    mut commands: Commands,
+) {
     for (id, _) in registry.0.iter().filter(|(_, action)| action.enable_hotkey) {
         if hotkey.just_pressed(id.clone()) {
-            actions_to_run.push(id.clone());
+            commands.trigger(RunAction(id.clone()));
         }
-    }
-
-    if !actions_to_run.is_empty() {
-        world.resource_scope(|world, mut registry: Mut<ActionRegistry>| {
-            for action in actions_to_run {
-                registry.run_action(world, action);
-            }
-        });
     }
 }
 

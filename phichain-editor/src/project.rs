@@ -1,8 +1,8 @@
 use bevy::log::warn;
 use bevy::prelude::{
-    resource_exists, App, Assets, Commands, Entity, IntoScheduleConfigs, IntoSystem, KeyCode,
-    Message, MessageReader, MessageWriter, Mut, On, Plugin, PreUpdate, Query, Res, ResMut, Result,
-    Single, SystemCondition, Update, With, World,
+    on_message, resource_exists, App, Assets, Commands, Entity, IntoScheduleConfigs, IntoSystem,
+    KeyCode, Message, MessageReader, MessageWriter, Mut, On, Plugin, PreUpdate, Query, Res, ResMut,
+    Result, Single, SystemCondition, Update, With, World,
 };
 
 use crate::action::ActionRegistrationExt;
@@ -13,7 +13,6 @@ use crate::notification::{ToastsExt, ToastsStorage};
 use crate::recent_projects::{PersistentRecentProjectsExt, RecentProject, RecentProjects};
 use crate::telemetry::PushTelemetry;
 use crate::waveform;
-use bevy::ecs::system::SystemState;
 use bevy_kira_audio::AudioSource;
 use bevy_persistent::Persistent;
 use phichain_chart::line::Line;
@@ -43,7 +42,12 @@ impl Plugin for ProjectPlugin {
             .add_systems(Update, load_project_system.run_if(project_not_loaded()))
             .add_systems(Update, waveform::poll_waveform_system)
             .add_message::<UnloadProject>()
-            .add_systems(PreUpdate, unload_project_system.run_if(project_loaded()))
+            .add_systems(
+                PreUpdate,
+                unload_project_system
+                    .run_if(project_loaded())
+                    .run_if(on_message::<UnloadProject>),
+            )
             .add_observer(project_loading_result_observer)
             .add_action(
                 "phichain.save_project",
@@ -250,25 +254,16 @@ fn project_loading_result_observer(
 pub struct UnloadProject;
 
 /// Unload a project from the editor
-fn unload_project_system(
-    world: &mut World,
-    params: &mut SystemState<MessageReader<UnloadProject>>,
-) -> Result {
-    let mut events = params.get_mut(world)?;
-    if !events.is_empty() {
-        events.clear();
+fn unload_project_system(world: &mut World) {
+    crate::editing::history::close_document(world);
 
-        crate::editing::history::close_document(world);
+    // remove the project first to stop all systems
+    world.remove_resource::<Project>();
 
-        // remove the project first to stop all systems
-        world.remove_resource::<Project>();
+    phichain_game::audio::unload_audio(world);
+    waveform::clear(world);
+    phichain_game::loader::unload(world);
+    world.remove_resource::<crate::selection::SelectedLine>();
 
-        phichain_game::audio::unload_audio(world);
-        waveform::clear(world);
-        phichain_game::loader::unload(world);
-        world.remove_resource::<crate::selection::SelectedLine>();
-
-        crate::timing::reset(world);
-    }
-    Ok(())
+    crate::timing::reset(world);
 }

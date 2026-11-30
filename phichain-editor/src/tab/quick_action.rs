@@ -2,29 +2,21 @@ use crate::notification::{ToastsExt, ToastsStorage};
 use crate::settings::{AspectRatio, EditorSettings};
 use crate::timing::{SeekTo, Timing};
 use crate::ui::accessibility::AccessibleName;
-use bevy::ecs::system::SystemState;
 use bevy::prelude::*;
 use bevy_persistent::Persistent;
 use egui::{vec2, Ui};
 use phichain_game::audio::AudioDuration;
 use phichain_game::bpm::BpmIndex;
 
-pub fn quick_action(ui: &mut Ui, world: &mut World) {
-    let mut state: SystemState<(
-        ResMut<Persistent<EditorSettings>>,
-        ResMut<ToastsStorage>,
-        Res<Timing>,
-        Res<BpmIndex>,
-        Res<AudioDuration>,
-        MessageWriter<SeekTo>,
-    )> = SystemState::new(world);
-
-    let Ok((mut editor_settings, mut toasts, timing, bpm_index, duration, mut events)) =
-        state.get_mut(world)
-    else {
-        return;
-    };
-
+pub fn quick_action(
+    InMut(ui): InMut<Ui>,
+    mut editor_settings: ResMut<Persistent<EditorSettings>>,
+    mut toasts: ResMut<ToastsStorage>,
+    timing: Res<Timing>,
+    bpm_index: Res<BpmIndex>,
+    duration: Res<AudioDuration>,
+    mut events: MessageWriter<SeekTo>,
+) {
     ui.horizontal(|ui| {
         let label = ui.label(t!("tab.settings.category.audio.playback_rate.label"));
         ui.add(
