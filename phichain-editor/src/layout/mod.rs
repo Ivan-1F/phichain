@@ -89,7 +89,6 @@ impl Plugin for LayoutPlugin {
                 "phichain.save_layout_preset",
                 |mut commands: Commands| {
                     commands.spawn(NewLayoutDialog::default());
-                    Ok(())
                 },
                 None,
             )

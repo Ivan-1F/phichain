@@ -46,8 +46,6 @@ impl Plugin for ProjectPlugin {
                 "phichain.close_project",
                 |mut events: MessageWriter<UnloadProject>| {
                     events.write(UnloadProject);
-
-                    Ok(())
                 },
                 Some(Hotkey::new(KeyCode::KeyW, vec![Modifier::Control])),
             )
@@ -55,8 +53,6 @@ impl Plugin for ProjectPlugin {
                 "phichain.open_in_file_manager",
                 |project: Res<Project>| {
                     let _ = open::that(project.root());
-
-                    Ok(())
                 },
                 None,
             );

@@ -1,8 +1,7 @@
 use crate::hotkey::{Hotkey, HotkeyContext, HotkeyExt};
 use crate::identifier::Identifier;
 use crate::telemetry::PushTelemetry;
-use bevy::ecs::system::BoxedSystem;
-use bevy::log;
+use bevy::ecs::system::{BoxedSystem, RunSystemError};
 use bevy::prelude::*;
 use indexmap::IndexMap;
 use phichain_game::GameSet;
@@ -12,7 +11,7 @@ pub type ActionIdentifier = Identifier;
 
 // TODO: hold action's name
 pub struct RegisteredAction {
-    system: BoxedSystem<(), Result>,
+    system: BoxedSystem,
     pub enable_hotkey: bool,
     pub is_heavy: bool,
 }
@@ -20,12 +19,12 @@ pub struct RegisteredAction {
 impl RegisteredAction {
     pub fn run(&mut self, world: &mut World) {
         match self.system.run((), world) {
-            Ok(_) => {}
-            Err(error) => {
+            Ok(()) | Err(RunSystemError::Skipped(_)) => {}
+            Err(RunSystemError::Failed(error)) => {
                 // TODO: show a toast here
-                log::error!("Action failed: {}", error);
+                error!("Action failed: {error}");
             }
-        };
+        }
     }
 }
 
@@ -63,7 +62,7 @@ impl Plugin for ActionPlugin {
 fn add_action_impl<M1>(
     app: &mut App,
     id: impl Into<ActionIdentifier>,
-    system: impl IntoSystem<(), Result, M1>,
+    system: impl IntoSystem<(), (), M1>,
     hotkey: Option<Hotkey>,
     heavy: bool,
 ) {
@@ -93,14 +92,14 @@ pub trait ActionRegistrationExt {
     fn add_action<M1>(
         &mut self,
         id: impl Into<ActionIdentifier>,
-        system: impl IntoSystem<(), Result, M1>,
+        system: impl IntoSystem<(), (), M1>,
         hotkey: Option<Hotkey>,
     ) -> &mut Self;
 
     fn add_heavy_action<M1>(
         &mut self,
         id: impl Into<ActionIdentifier>,
-        system: impl IntoSystem<(), Result, M1>,
+        system: impl IntoSystem<(), (), M1>,
         hotkey: Option<Hotkey>,
     ) -> &mut Self;
 }
@@ -109,7 +108,7 @@ impl ActionRegistrationExt for App {
     fn add_action<M1>(
         &mut self,
         id: impl Into<ActionIdentifier>,
-        system: impl IntoSystem<(), Result, M1>,
+        system: impl IntoSystem<(), (), M1>,
         hotkey: Option<Hotkey>,
     ) -> &mut Self {
         add_action_impl(self, id, system, hotkey, false);
@@ -119,7 +118,7 @@ impl ActionRegistrationExt for App {
     fn add_heavy_action<M1>(
         &mut self,
         id: impl Into<ActionIdentifier>,
-        system: impl IntoSystem<(), Result, M1>,
+        system: impl IntoSystem<(), (), M1>,
         hotkey: Option<Hotkey>,
     ) -> &mut Self {
         add_action_impl(self, id, system, hotkey, true);

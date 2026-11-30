@@ -39,7 +39,7 @@ impl Plugin for SelectionPlugin {
             );
 
         let select_line_by_offset = |offset: isize| {
-            move |world: &mut World| {
+            move |world: &mut World| -> Result {
                 let ordered_lines = query_ordered_lines(world);
                 let current_selected = world.resource::<SelectedLine>().0;
 
@@ -77,8 +77,6 @@ impl Plugin for SelectionPlugin {
                     if let Some(entity) = query_ordered_lines(world).get(i - 1) {
                         world.resource_mut::<SelectedLine>().0 = *entity;
                     }
-
-                    Ok(())
                 },
                 Some(Hotkey::new(
                     match i {
