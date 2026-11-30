@@ -7,6 +7,7 @@ mod compat;
 pub mod edit;
 pub mod latch;
 pub mod sides;
+pub mod system;
 pub mod widgets;
 
 pub fn viewport_ui(ctx: &egui::Context, id: &'static str) -> egui::Ui {

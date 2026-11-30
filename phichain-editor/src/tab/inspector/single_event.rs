@@ -11,7 +11,7 @@ use phichain_chart::event::{LineEvent, LineEventKind};
 use phichain_game::Pending;
 
 pub fn single_event_inspector(
-    In(mut ui): In<Ui>,
+    InMut(ui): InMut<Ui>,
     event: Single<(&LineEvent, Entity, Has<Pending>), With<Selected>>,
     ctx: TimelineContext,
     mut edits: Edits,
@@ -36,7 +36,7 @@ pub fn single_event_inspector(
     };
     let mut editor = edits.component(entity, event, t!("history.edit_events", count = 1));
     editor.field(
-        &mut ui,
+        ui,
         "start_beat",
         t!("tab.inspector.single_event.start_beat"),
         |ui, event| {
@@ -49,7 +49,7 @@ pub fn single_event_inspector(
         },
     );
     editor.field(
-        &mut ui,
+        ui,
         "end_beat",
         t!("tab.inspector.single_event.end_beat"),
         |ui, event| {
@@ -62,7 +62,7 @@ pub fn single_event_inspector(
         },
     );
     editor.field(
-        &mut ui,
+        ui,
         "value_type",
         t!("tab.inspector.single_event.value_type"),
         |ui, event| {
@@ -95,7 +95,7 @@ pub fn single_event_inspector(
 
     if editor.value().value.is_transition() {
         editor.field(
-            &mut ui,
+            ui,
             "start_value",
             t!("tab.inspector.single_event.start_value"),
             |ui, event| {
@@ -107,7 +107,7 @@ pub fn single_event_inspector(
             },
         );
         editor.field(
-            &mut ui,
+            ui,
             "end_value",
             t!("tab.inspector.single_event.end_value"),
             |ui, event| {
@@ -120,7 +120,7 @@ pub fn single_event_inspector(
         );
         if !editor.value().kind.is_speed() {
             editor.field(
-                &mut ui,
+                ui,
                 "easing",
                 t!("tab.inspector.single_event.easing"),
                 |ui, event| {
@@ -130,7 +130,7 @@ pub fn single_event_inspector(
             let easing = editor.value().value.easing();
             if easing.is_steps() || easing.is_elastic() {
                 editor.field(
-                    &mut ui,
+                    ui,
                     "easing_parameter",
                     t!("game.easing.parameter"),
                     |ui, event| {
@@ -139,13 +139,13 @@ pub fn single_event_inspector(
                 );
             }
             ui.separator();
-            editor.edit(&mut ui, "easing_graph", |ui, event| {
+            editor.edit(ui, "easing_graph", |ui, event| {
                 ui.add(EasingGraph::new(event.value.easing_mut().unwrap()));
             });
         }
     } else {
         editor.field(
-            &mut ui,
+            ui,
             "value",
             t!("tab.inspector.single_event.value"),
             |ui, event| {

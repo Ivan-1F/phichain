@@ -1,6 +1,7 @@
 use super::*;
 use crate::editing::history::{open_document, HistoryPlugin};
 use crate::id_index::IdIndexPlugin;
+use crate::ui::system::RunUiExt;
 use bevy::ecs::system::{RunSystemOnce, SystemState};
 use egui::{Context, Modifiers, PointerButton, Pos2, RawInput, Rect};
 use phichain_chart::beat::Beat;
@@ -692,7 +693,7 @@ fn event_inspector_switches_mode_immediately_and_keeps_separate_edits() {
     let ctx = Context::default();
     let mut draw = |world: &mut World, ui: &mut egui::Ui| {
         world
-            .run_system_once_with(crate::tab::inspector::inspector_ui_system, ui)
+            .run_ui_cached(crate::tab::inspector::inspector_ui_system, ui)
             .unwrap();
     };
     let texts = frame(&mut app, &ctx, vec![], &mut draw);
@@ -768,14 +769,14 @@ fn event_timeline_applies_handle_edits_and_undo_restores_the_range() {
         ))
         .id();
     let mut draw = |world: &mut World, ui: &mut egui::Ui| {
-        let ui = ui.new_child(
+        let mut ui = ui.new_child(
             egui::UiBuilder::new()
                 .max_rect(Rect::from_min_size(Pos2::ZERO, egui::vec2(600.0, 800.0))),
         );
         world
-            .run_system_cached_with(
+            .run_ui_cached(
                 crate::timeline::event::event_timeline_ui,
-                (ui, event_timeline),
+                (&mut ui, event_timeline),
             )
             .unwrap();
     };

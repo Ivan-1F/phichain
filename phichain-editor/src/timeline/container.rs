@@ -3,7 +3,7 @@ use crate::timeline::event::EventTimeline;
 use crate::timeline::note::NoteTimeline;
 use crate::timeline::target::{FollowSelectedLine, TimelineOf, TimelineTargets};
 use crate::utils::convert::BevyEguiConvert;
-use bevy::ecs::system::{SystemParam, SystemState};
+use bevy::ecs::system::SystemParam;
 use bevy::prelude::*;
 use egui::Rect;
 
@@ -79,35 +79,33 @@ impl TimelineLayout<'_, '_> {
 }
 
 /// All the timelines from left to right
-pub fn laid_out_timelines(world: &mut World) -> Vec<LaidOutTimeline> {
-    let mut state: SystemState<TimelineLayout> = SystemState::new(world);
-    state
-        .get(world)
-        .map_or_else(|_| Vec::new(), |layout| layout.timelines().collect())
+pub fn laid_out_timelines(world: &mut World) -> Result<Vec<LaidOutTimeline>> {
+    Ok(world.run_system_cached(|layout: TimelineLayout| layout.timelines().collect::<Vec<_>>())?)
 }
 
 /// Split the timeline viewport between all the timelines in proportion to their weights
-pub fn layout_timelines(world: &mut World) {
-    let viewport = world.resource::<TimelineViewport>().0.into_egui();
-    let timelines = ordered_timelines(world);
+pub fn layout_timelines(
+    viewport: Res<TimelineViewport>,
+    container: Query<&ContainedTimelines, With<TimelineContainer>>,
+    mut timelines: Query<(&Timeline, &mut TimelineRect)>,
+) {
+    let Ok(contained) = container.single() else {
+        return;
+    };
+    let viewport = viewport.0.into_egui();
     let total: f32 = timelines
-        .iter()
-        .filter_map(|timeline| world.get::<Timeline>(*timeline))
-        .map(|timeline| timeline.weight)
+        .iter_many(contained.iter())
+        .flatten()
+        .map(|(timeline, _)| timeline.weight)
         .sum();
     let mut left = viewport.left();
-    for timeline in timelines {
-        let Some(weight) = world
-            .get::<Timeline>(timeline)
-            .map(|timeline| timeline.weight)
-        else {
+    for timeline in contained.iter() {
+        let Ok((timeline, mut rect)) = timelines.get_mut(timeline) else {
             continue;
         };
-        let mut rect = viewport;
-        rect.set_left(left);
-        rect.set_right(left + weight / total * viewport.width());
-        left = rect.right();
-        world.entity_mut(timeline).insert(TimelineRect(rect));
+        let right = left + timeline.weight / total * viewport.width();
+        rect.0 = viewport.with_min_x(left).with_max_x(right);
+        left = right;
     }
 }
 
@@ -221,6 +219,7 @@ pub fn move_separator(world: &mut World, index: usize, by: f32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use bevy::ecs::system::RunSystemOnce;
 
     fn world_with_container() -> World {
         let mut world = World::new();
@@ -239,8 +238,9 @@ mod tests {
     }
 
     fn edges(world: &mut World) -> Vec<(f32, f32)> {
-        layout_timelines(world);
+        world.run_system_cached(layout_timelines).unwrap();
         laid_out_timelines(world)
+            .unwrap()
             .into_iter()
             .map(|item| (item.viewport.left(), item.viewport.right()))
             .collect()
@@ -265,15 +265,16 @@ mod tests {
     #[test]
     fn finds_the_timeline_under_a_position() {
         let mut world = world_with_container();
-        layout_timelines(&mut world);
+        world.run_system_cached(layout_timelines).unwrap();
         let timelines = ordered_timelines(&mut world);
-        let mut state: SystemState<TimelineLayout> = SystemState::new(&mut world);
-        let layout = state.get(&world).unwrap();
+        let at = world
+            .run_system_once(|layout: TimelineLayout| {
+                [50.0, 250.0, 400.0]
+                    .map(|x| layout.at(egui::pos2(x, 50.0)).map(|item| item.timeline))
+            })
+            .unwrap();
 
-        let at = |x: f32| layout.at(egui::pos2(x, 50.0)).map(|item| item.timeline);
-        assert_eq!(at(50.0), Some(timelines[0]));
-        assert_eq!(at(250.0), Some(timelines[1]));
-        assert_eq!(at(400.0), None);
+        assert_eq!(at, [Some(timelines[0]), Some(timelines[1]), None]);
     }
 
     #[test]

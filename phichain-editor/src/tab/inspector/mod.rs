@@ -12,21 +12,22 @@ use crate::tab::inspector::multiple_events::multiple_events_inspector;
 use crate::tab::inspector::multiple_notes::multiple_notes_inspector;
 use crate::tab::inspector::single_event::single_event_inspector;
 use crate::tab::inspector::single_note::single_note_inspector;
+use crate::ui::system::RunUiExt;
 use bevy::ecs::system::{RegisteredSystemError, SystemId};
 use bevy::prelude::*;
-use egui::{Ui, UiBuilder};
+use egui::Ui;
 use phichain_chart::event::LineEvent;
 use phichain_chart::note::Note;
 use phichain_game::curve_note_track::CurveNoteTrackTo;
 
 #[derive(Debug, Clone, Copy, Component)]
 pub struct Inspector {
-    system: SystemId<In<Ui>, Result>,
+    system: SystemId<InMut<'static, Ui>>,
     condition: SystemId<(), bool>,
 }
 
 impl Inspector {
-    pub fn new(system: SystemId<In<Ui>, Result>, condition: SystemId<(), bool>) -> Self {
+    pub fn new(system: SystemId<InMut<'static, Ui>>, condition: SystemId<(), bool>) -> Self {
         Self { system, condition }
     }
 }
@@ -34,14 +35,14 @@ impl Inspector {
 pub trait InspectorRegistrationExt {
     fn add_inspector<S, M, C, Marker>(&mut self, inspector: S, condition: C) -> &mut Self
     where
-        S: IntoSystem<In<Ui>, Result, M> + 'static,
+        S: IntoSystem<InMut<'static, Ui>, (), M> + 'static,
         C: SystemCondition<Marker> + 'static;
 }
 
 impl InspectorRegistrationExt for App {
     fn add_inspector<S, M, C, Marker>(&mut self, inspector: S, condition: C) -> &mut Self
     where
-        S: IntoSystem<In<Ui>, Result, M> + 'static,
+        S: IntoSystem<InMut<'static, Ui>, (), M> + 'static,
         C: SystemCondition<Marker> + 'static,
     {
         let system_id = self.world_mut().register_system(inspector);
@@ -68,9 +69,9 @@ impl Plugin for InspectorPlugin {
     }
 }
 
-pub fn inspector_ui_system(InMut(ui): InMut<Ui>, world: &mut World) {
+pub fn inspector_ui_system(InMut(ui): InMut<Ui>, world: &mut World) -> Result {
     let inspectors = world
-        .query::<&mut Inspector>()
+        .query::<&Inspector>()
         .iter(world)
         .copied()
         .collect::<Vec<_>>();
@@ -79,25 +80,14 @@ pub fn inspector_ui_system(InMut(ui): InMut<Ui>, world: &mut World) {
         let condition_met = match world.run_system(inspector.condition) {
             Ok(result) => result,
             Err(RegisteredSystemError::Skipped(_)) => false,
-            Err(_) => {
-                // TODO: add inspector name to log here
-                warn!("Failed to run condition for inspector");
-
-                false
-            }
+            Err(error) => return Err(error.into()),
         };
 
         if condition_met {
-            let child = ui.new_child(
-                UiBuilder::new()
-                    .max_rect(ui.max_rect())
-                    .layout(*ui.layout()),
-            );
-            let _ = world.run_system_with(inspector.system, child);
-
-            break;
+            return world.run_ui(inspector.system, ui);
         }
     }
+    Ok(())
 }
 
 /// A [`SystemCondition`]-satisfying system that returns true if there's exactly one entity with given component T is selected

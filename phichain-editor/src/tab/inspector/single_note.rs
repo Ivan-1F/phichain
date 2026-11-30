@@ -8,7 +8,7 @@ use phichain_chart::note::Note;
 use phichain_game::{Derived, Pending};
 
 pub fn single_note_inspector(
-    In(mut ui): In<Ui>,
+    InMut(ui): InMut<Ui>,
     selected: Single<(&Note, Entity, Has<Derived>, Has<Pending>), With<Selected>>,
     ctx: TimelineContext,
     mut edits: Edits,

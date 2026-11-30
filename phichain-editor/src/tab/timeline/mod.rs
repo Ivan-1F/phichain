@@ -6,12 +6,19 @@ use bevy_persistent::Persistent;
 use egui::{Event, Id, MouseWheelUnit, TouchPhase, Ui};
 
 use crate::settings::EditorSettings;
+use crate::timeline::common::{
+    beat_line_ui, bpm_change_ui, cursor_beat_ui, empty_timeline_ui, indicator_ui, separator_ui,
+    timeline_badge_ui,
+};
 use crate::timeline::container::{laid_out_timelines, layout_timelines};
-use crate::timeline::kind::timeline_ui;
+use crate::timeline::drag_selection::{drag_selection_marquee_ui, timeline_drag_selection};
+use crate::timeline::kind::{timeline_name, timeline_ui};
 use crate::timeline::pending_status::pending_status_ui;
 use crate::timeline::settings::TimelineSettings;
 use crate::timing::{Pause, Seek};
-use crate::{timeline, waveform};
+use crate::ui::system::RunUiExt;
+use crate::utils::convert::BevyEguiConvert;
+use crate::waveform;
 use phichain_chart::note::Note;
 use phichain_game::Paused;
 
@@ -19,33 +26,20 @@ pub fn timeline_tab(InMut(ui): InMut<Ui>, world: &mut World) -> Result {
     let clip_rect = ui.clip_rect();
     ui.painter()
         .rect_filled(clip_rect, 0.0, egui::Color32::BLACK);
-    let mut timeline_viewport = world.resource_mut::<TimelineViewport>();
-    timeline_viewport.0 = Rect::from_corners(
-        Vec2 {
-            x: clip_rect.min.x,
-            y: clip_rect.min.y,
-        },
-        Vec2 {
-            x: clip_rect.max.x,
-            y: clip_rect.max.y,
-        },
-    );
-    layout_timelines(world);
-    let timelines = laid_out_timelines(world);
+    world.resource_mut::<TimelineViewport>().0 = clip_rect.into_bevy();
+    world.run_system_cached(layout_timelines)?;
+    let timelines = laid_out_timelines(world)?;
     if timelines.is_empty() {
-        timeline::common::empty_timeline_ui(ui, world);
-        return Ok(());
+        return world.run_ui_cached(empty_timeline_ui, ui);
     }
 
-    if ui.rect_contains_pointer(clip_rect) {
-        scroll_timeline(ui, world);
-    }
+    world.run_ui_cached(scroll_timeline, ui)?;
 
     // background
-    waveform::draw(ui, world, clip_rect);
-    timeline::common::beat_line_ui(ui, world);
-    timeline::common::bpm_change_ui(ui, world);
-    timeline::drag_selection::timeline_drag_selection(ui, world)?;
+    world.run_ui_cached(waveform::draw, ui)?;
+    world.run_ui_cached(beat_line_ui, ui)?;
+    world.run_ui_cached(bpm_change_ui, ui)?;
+    world.run_ui_cached(timeline_drag_selection, ui)?;
 
     // content
     for item in &timelines {
@@ -55,36 +49,43 @@ pub fn timeline_tab(InMut(ui): InMut<Ui>, world: &mut World) -> Result {
                 .id_salt(item.timeline),
         );
         child.set_clip_rect(item.viewport.intersect(ui.clip_rect()));
-        timeline_ui(world, child, item.timeline);
+        timeline_ui(world, &mut child, item.timeline)?;
     }
 
     // overlay
-    timeline::common::indicator_ui(ui, world);
-    timeline::common::cursor_beat_ui(ui, world);
-    for item in &timelines {
-        timeline::common::timeline_badge_ui(ui, world, item.timeline, item.viewport);
+    world.run_ui_cached(indicator_ui, ui)?;
+    world.run_ui_cached(cursor_beat_ui, ui)?;
+    for item in timelines {
+        let name = timeline_name(world, item.timeline);
+        world.run_ui_cached(timeline_badge_ui, (ui, (item, name)))?;
     }
-    pending_status_ui(ui, world);
-    timeline::common::separator_ui(ui, world);
-    timeline::drag_selection::drag_selection_marquee_ui(ui, world);
-    Ok(())
+    world.run_ui_cached(pending_status_ui, ui)?;
+    world.run_ui_cached(separator_ui, ui)?;
+    world.run_ui_cached(drag_selection_marquee_ui, ui)
 }
 
 /// Scroll seeks the chart and zoom scales the timeline
-fn scroll_timeline(ui: &Ui, world: &mut World) {
+fn scroll_timeline(
+    InMut(ui): InMut<Ui>,
+    mut timeline_settings: ResMut<TimelineSettings>,
+    settings: Res<Persistent<EditorSettings>>,
+    paused: Res<Paused>,
+    mut seek: MessageWriter<Seek>,
+    mut commands: Commands,
+) {
+    if !ui.rect_contains_pointer(ui.clip_rect()) {
+        return;
+    }
     let (scroll, zoom) = timeline_scroll(ui);
     if zoom != 1.0 {
-        let mut timeline_settings = world.resource_mut::<TimelineSettings>();
         timeline_settings.zoom = (timeline_settings.zoom * zoom).clamp(0.1, 5.0);
     }
     if scroll != 0.0 {
-        let settings = world.resource::<Persistent<EditorSettings>>();
-        world.write_message(Seek(
+        seek.write(Seek(
             scroll / 5000.0 * settings.general.timeline_scroll_sensitivity,
         ));
-        let settings = world.resource::<Persistent<EditorSettings>>();
-        if settings.general.pause_when_scroll && !world.resource::<Paused>().0 {
-            world.trigger(Pause);
+        if settings.general.pause_when_scroll && !paused.0 {
+            commands.trigger(Pause);
         }
     }
 }

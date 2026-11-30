@@ -59,7 +59,7 @@ fn editing_test_app() -> (App, Entity) {
             .set(id, hotkey);
     }
     spawn_timeline_container(app.world_mut());
-    layout_timelines(app.world_mut());
+    app.world_mut().run_system_cached(layout_timelines).unwrap();
     let line = app.world_mut().spawn(Line::default()).id();
     app.insert_resource(SelectedLine(line));
     (app, line)
@@ -370,7 +370,7 @@ fn pending_hold_follows_the_cursor_only_on_its_owner_timeline() {
     let (mut app, _) = editing_test_app();
     // note 0..400, event 400..600, note 600..900
     push_timeline(app.world_mut(), NoteTimeline, None);
-    layout_timelines(app.world_mut());
+    app.world_mut().run_system_cached(layout_timelines).unwrap();
     let owner = ordered_timelines(app.world_mut())[0];
     let window = app
         .world_mut()
@@ -451,7 +451,7 @@ fn placing_notes_elsewhere_keeps_the_pending_hold_until_the_hold_key_replaces_it
     let (mut app, _) = editing_test_app();
     // note 0..400, event 400..600, note 600..900
     push_timeline(app.world_mut(), NoteTimeline, None);
-    layout_timelines(app.world_mut());
+    app.world_mut().run_system_cached(layout_timelines).unwrap();
     let timelines = ordered_timelines(app.world_mut());
     let window = app.world_mut().spawn(window_at(Vec2::ZERO)).id();
     open_document(app.world_mut());
@@ -478,7 +478,7 @@ fn placing_events_on_another_timeline_replaces_the_pending_event() {
     let (mut app, _) = editing_test_app();
     // note 0..400, event 400..600, event 600..900
     push_timeline(app.world_mut(), EventTimeline, None);
-    layout_timelines(app.world_mut());
+    app.world_mut().run_system_cached(layout_timelines).unwrap();
     let timelines = ordered_timelines(app.world_mut());
     let window = app.world_mut().spawn(window_at(Vec2::ZERO)).id();
     open_document(app.world_mut());

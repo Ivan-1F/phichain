@@ -25,7 +25,7 @@ use std::cmp::Ordering;
 pub struct NoteTimeline;
 
 pub fn note_timeline_ui(
-    In((mut ui, timeline)): In<(Ui, Entity)>,
+    (InMut(ui), In(timeline)): (InMut<Ui>, In<Entity>),
     targets: TimelineTargets,
     ctx: TimelineContext,
     note_query: Query<(
@@ -54,7 +54,6 @@ pub fn note_timeline_ui(
         return;
     };
     let viewport = ui.max_rect();
-    let ui = &mut ui;
 
     let line_children = children_query.get(line_entity).ok();
     let children = || {

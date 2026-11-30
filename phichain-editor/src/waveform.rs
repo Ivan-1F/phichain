@@ -1,7 +1,7 @@
 mod data;
 
 use crate::timeline::TimelineContext;
-use bevy::ecs::system::SystemState;
+use crate::utils::convert::BevyEguiConvert;
 use bevy::prelude::*;
 use bevy::tasks::{block_on, futures_lite::future, AsyncComputeTaskPool, Task};
 use bevy_kira_audio::prelude::StaticSoundData;
@@ -39,12 +39,13 @@ pub fn poll_waveform_system(mut commands: Commands, pending: Option<ResMut<Pendi
 }
 
 /// Draw one shared waveform across the timeline, beneath its grid and content.
-pub fn draw(ui: &Ui, world: &mut World, rect: Rect) {
-    let mut state =
-        SystemState::<(TimelineContext, Option<Res<Waveform>>, Single<&Offset>)>::new(world);
-    let Ok((ctx, waveform, offset)) = state.get(world) else {
-        return;
-    };
+pub fn draw(
+    InMut(ui): InMut<Ui>,
+    ctx: TimelineContext,
+    waveform: Option<Res<Waveform>>,
+    offset: Single<&Offset>,
+) {
+    let rect = ctx.viewport.0.into_egui();
     if !ctx.settings.show_waveform || !rect.is_positive() {
         return;
     }
@@ -96,6 +97,7 @@ mod tests {
     use super::*;
     use crate::tab::timeline::TimelineViewport;
     use crate::timeline::settings::TimelineSettings;
+    use bevy::ecs::system::RunSystemOnce;
     use bevy_kira_audio::prelude::Frame;
     use phichain_chart::beat::Beat;
     use phichain_chart::bpm_list::BpmPoint;
@@ -116,7 +118,6 @@ mod tests {
 
     #[test]
     fn rendered_impulse_aligns_with_chart_time_at_all_zoom_limits_and_offset_signs() {
-        let rect = Rect::from_min_max(pos2(10.0, 30.0), pos2(500.0, 630.0));
         for zoom in [0.1, 1.0, 5.0] {
             for offset_ms in [-500.0, 0.0, 500.0] {
                 let mut app = App::new();
@@ -127,22 +128,23 @@ mod tests {
                     zoom,
                     ..Default::default()
                 });
-                world.insert_resource(TimelineViewport(bevy::math::Rect::new(
-                    10.0, 30.0, 800.0, 630.0,
-                )));
+                let rect = Rect::from_min_max(pos2(10.0, 30.0), pos2(800.0, 630.0));
+                world.insert_resource(TimelineViewport(rect.into_bevy()));
                 world.insert_resource(ChartTime(1.95 - offset_ms / 1000.0));
                 world.spawn(Offset(offset_ms));
                 world.insert_resource(AudioDuration(std::time::Duration::from_secs(4)));
                 world.insert_resource(Waveform::new(impulse()));
-                let mut state = SystemState::<TimelineContext>::new(&mut world);
-                let expected_y = state
-                    .get(&world)
-                    .unwrap()
-                    .time_to_y(2.0 - offset_ms / 1000.0);
+                let expected_y = world
+                    .run_system_once(move |ctx: TimelineContext| {
+                        ctx.time_to_y(2.0 - offset_ms / 1000.0)
+                    })
+                    .unwrap();
 
                 let context = egui::Context::default();
                 let mut output = context.run_ui(egui::RawInput::default(), |context| {
-                    egui::CentralPanel::default().show(context, |ui| draw(ui, &mut world, rect));
+                    egui::CentralPanel::default().show(context, |ui| {
+                        world.run_system_once_with(draw, ui).unwrap();
+                    });
                 });
                 output.textures_delta.clear();
                 let vertices: Vec<_> = output

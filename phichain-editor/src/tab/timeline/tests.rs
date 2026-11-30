@@ -6,6 +6,7 @@ use crate::timeline::kind::TimelineKindRegistrationExt;
 use crate::timeline::note::NoteTimeline;
 use crate::timeline::settings::TimelineSettings;
 use crate::timeline::target::FollowSelectedLine;
+use bevy_persistent::StorageFormat;
 use egui::{Context, Event, Id, Modifiers, PointerButton, Pos2, RawInput, Rect};
 use phichain_chart::{beat::Beat, bpm_list::BpmPoint, offset::Offset};
 use phichain_game::audio::AudioDuration;
@@ -78,17 +79,19 @@ fn a_scroll_keeps_the_mode_it_started_with() {
     );
 }
 
-fn world_with_badges() -> World {
+fn no_ui(_: (InMut<Ui>, In<Entity>)) {}
+
+fn world_with_badges(settings_dir: &std::path::Path) -> World {
     let mut app = App::new();
     app.add_timeline_kind(
         NoteTimeline,
-        |_: In<(Ui, Entity)>| {},
+        no_ui,
         |_: In<(Entity, Rect)>| vec![],
         |_: In<Entity>| "Notes".to_owned(),
     )
     .add_timeline_kind(
         EventTimeline,
-        |_: In<(Ui, Entity)>| {},
+        no_ui,
         |_: In<(Entity, Rect)>| vec![],
         |_: In<Entity>| "Events".to_owned(),
     );
@@ -105,6 +108,17 @@ fn world_with_badges() -> World {
     world.spawn(Offset(0.0));
     world.insert_resource(ChartTime(0.0));
     world.insert_resource(AudioDuration(Duration::from_secs(60)));
+    world.insert_resource(
+        Persistent::<EditorSettings>::builder()
+            .name("Editor Settings")
+            .format(StorageFormat::Yaml)
+            .path(settings_dir.join("settings.yml"))
+            .default(EditorSettings::default())
+            .build()
+            .unwrap(),
+    );
+    world.insert_resource(Paused(true));
+    world.init_resource::<Messages<Seek>>();
     world.init_resource::<TimelineDragSelection>();
     world.init_resource::<Messages<crate::selection::Select>>();
     world.spawn(Window::default());
@@ -181,7 +195,8 @@ fn click(world: &mut World, ctx: &Context, pos: Pos2) -> Vec<(String, Pos2)> {
 
 #[test]
 fn badge_menu_inserts_then_removal_reaches_the_empty_state_and_can_create_again() {
-    let mut world = world_with_badges();
+    let dir = tempfile::tempdir().unwrap();
+    let mut world = world_with_badges(dir.path());
     let before = ordered_timelines(&mut world);
     let ctx = Context::default();
     let texts = frame(&mut world, &ctx, vec![]);
@@ -189,7 +204,7 @@ fn badge_menu_inserts_then_removal_reaches_the_empty_state_and_can_create_again(
         .iter()
         .any(|(text, _)| text == egui_phosphor::regular::PLUS));
 
-    let badge = laid_out_timelines(&mut world)[0].viewport;
+    let badge = laid_out_timelines(&mut world).unwrap()[0].viewport;
     let pos = egui::pos2(badge.center().x, badge.top() + badge.height() * 0.1);
     let texts = frame(&mut world, &ctx, vec![Event::PointerMoved(pos)]);
     let add = position(&texts, egui_phosphor::regular::PLUS);
@@ -245,7 +260,7 @@ fn badge_menu_inserts_then_removal_reaches_the_empty_state_and_can_create_again(
     ));
 
     for remaining in (0..3).rev() {
-        let badge = laid_out_timelines(&mut world)[0].viewport;
+        let badge = laid_out_timelines(&mut world).unwrap()[0].viewport;
         let pos = egui::pos2(badge.center().x, badge.top() + badge.height() * 0.1);
         let texts = frame(&mut world, &ctx, vec![Event::PointerMoved(pos)]);
         click(
@@ -279,7 +294,8 @@ fn badge_menu_inserts_then_removal_reaches_the_empty_state_and_can_create_again(
 
 #[test]
 fn dragging_hides_actions_immediately_and_still_swaps_timelines() {
-    let mut world = world_with_badges();
+    let dir = tempfile::tempdir().unwrap();
+    let mut world = world_with_badges(dir.path());
     let ctx = Context::default();
     let texts = frame(&mut world, &ctx, vec![]);
     let start = position(&texts, "Notes");
@@ -321,7 +337,8 @@ fn dragging_hides_actions_immediately_and_still_swaps_timelines() {
 
 #[test]
 fn expanded_badge_has_a_continuous_background_and_two_dividers() {
-    let mut world = world_with_badges();
+    let dir = tempfile::tempdir().unwrap();
+    let mut world = world_with_badges(dir.path());
     let ctx = Context::default();
     let texts = frame(&mut world, &ctx, vec![]);
     let pos = position(&texts, "Notes");

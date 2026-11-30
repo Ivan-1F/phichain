@@ -1,6 +1,5 @@
 use crate::timeline::container::TimelineRect;
 use crate::timeline::pending::PendingOf;
-use bevy::ecs::system::SystemState;
 use bevy::prelude::*;
 use egui::{RichText, Ui};
 
@@ -38,14 +37,12 @@ impl PendingHint {
 }
 
 /// Outline the owner of the pending object and show its status at the bottom
-pub fn pending_status_ui(ui: &mut Ui, world: &mut World) {
-    let mut state: SystemState<(
-        Query<(Entity, &PendingOf, &PendingStatus)>,
-        Query<&TimelineRect>,
-    )> = SystemState::new(world);
-    let Ok((pending, rects)) = state.get(world) else {
-        return;
-    };
+pub fn pending_status_ui(
+    InMut(ui): InMut<Ui>,
+    pending: Query<(Entity, &PendingOf, &PendingStatus)>,
+    rects: Query<&TimelineRect>,
+    mut commands: Commands,
+) {
     let Some((entity, owner, status)) = pending.iter().next() else {
         return;
     };
@@ -55,15 +52,13 @@ pub fn pending_status_ui(ui: &mut Ui, world: &mut World) {
     if !viewport.is_positive() {
         return;
     }
-    let status = status.clone();
-    let owner = owner.0;
 
     let outline = egui::Stroke::new(1.5_f32, ui.visuals().selection.bg_fill);
     ui.painter()
         .rect_stroke(viewport, 0.0, outline, egui::StrokeKind::Inside);
 
     let width = (viewport.width() - 2.0 * CARD_MARGIN).clamp(0.0, CARD_MAX_WIDTH);
-    let cancel = egui::Area::new(egui::Id::new(("pending_status", owner)))
+    let cancel = egui::Area::new(egui::Id::new(("pending_status", owner.0)))
         .order(egui::Order::Foreground)
         .pivot(egui::Align2::CENTER_BOTTOM)
         .fixed_pos(egui::pos2(
@@ -75,13 +70,13 @@ pub fn pending_status_ui(ui: &mut Ui, world: &mut World) {
             egui::Frame::popup(ui.style())
                 .show(ui, |ui| {
                     ui.set_width(width);
-                    status_ui(ui, &status)
+                    status_ui(ui, status)
                 })
                 .inner
         })
         .inner;
     if cancel {
-        world.despawn(entity);
+        commands.entity(entity).despawn();
     }
 }
 

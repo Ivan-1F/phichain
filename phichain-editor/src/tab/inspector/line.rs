@@ -5,7 +5,7 @@ use egui::Ui;
 use phichain_chart::line::Line;
 
 pub fn line_inspector(
-    In(mut ui): In<Ui>,
+    InMut(ui): InMut<Ui>,
     line_query: Query<&Line>,
     selected_line: Res<SelectedLine>,
     mut edits: Edits,
@@ -15,13 +15,8 @@ pub fn line_inspector(
     ui.separator();
     edits
         .component(selected_line.0, line, t!("history.edit_line"))
-        .field(
-            &mut ui,
-            "name",
-            t!("tab.inspector.line.name"),
-            |ui, line| {
-                ui.add(egui::TextEdit::singleline(&mut line.name));
-            },
-        );
+        .field(ui, "name", t!("tab.inspector.line.name"), |ui, line| {
+            ui.add(egui::TextEdit::singleline(&mut line.name));
+        });
     Ok(())
 }

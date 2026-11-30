@@ -21,7 +21,8 @@ use crate::tab::line_list::line_list_tab;
 use crate::tab::settings::settings_tab;
 use crate::tab::timeline::timeline_tab;
 use crate::tab::timeline_setting::timeline_setting_tab;
-use bevy::ecs::system::{RegisteredSystemError, SystemId};
+use crate::ui::system::RunUiExt;
+use bevy::ecs::system::SystemId;
 use bevy::platform::collections::HashMap;
 use bevy::prelude::*;
 use egui::Ui;
@@ -35,12 +36,9 @@ pub fn tab_ui(ui: &mut Ui, world: &mut World, tab: &Identifier) {
         ui.colored_label(ui.visuals().error_fg_color, "Tab does not exist.");
         return;
     };
-    match world.run_system_with(system, ui) {
-        Ok(()) | Err(RegisteredSystemError::Skipped(_)) => {}
-        Err(error) => {
-            error_once!("Failed to show tab {tab}: {error}");
-            ui.colored_label(ui.visuals().error_fg_color, error.to_string());
-        }
+    if let Err(error) = world.run_ui(system, ui) {
+        error_once!("Failed to show tab {tab}: {error}");
+        ui.colored_label(ui.visuals().error_fg_color, error.to_string());
     }
 }
 

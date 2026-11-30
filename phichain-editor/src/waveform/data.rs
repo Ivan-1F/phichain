@@ -27,7 +27,7 @@ impl Peak {
 }
 
 #[derive(Resource)]
-pub(super) struct Waveform {
+pub struct Waveform {
     // StaticSoundData shares the decoded samples with playback via Arc.
     sound: StaticSoundData,
     // Level 0 summarizes 64 samples, each subsequent level merges two blocks.
@@ -35,7 +35,7 @@ pub(super) struct Waveform {
 }
 
 impl Waveform {
-    pub fn new(sound: StaticSoundData) -> Self {
+    pub(super) fn new(sound: StaticSoundData) -> Self {
         let mut waveform = Self {
             sound,
             levels: Vec::new(),
@@ -86,7 +86,7 @@ impl Waveform {
 
     /// Times are in audio seconds. Intervals outside the audio stay empty rather
     /// than repeating the first/last sample; a partial final block is retained.
-    pub fn peaks_between(&self, start: f64, end: f64) -> Option<Peak> {
+    pub(super) fn peaks_between(&self, start: f64, end: f64) -> Option<Peak> {
         if !start.is_finite() || !end.is_finite() || end <= start || self.sound.sample_rate == 0 {
             return None;
         }

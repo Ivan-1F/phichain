@@ -9,7 +9,9 @@ use crate::timeline::{TimelineContext, LANE_LINE_OPACITY};
 use crate::timing::SeekTo;
 use crate::ui::widgets::beat_range_drag_zone::BeatRangeDragZone;
 use bevy::platform::collections::HashMap;
-use bevy::prelude::{Component, DetectChanges, Entity, In, Local, MessageWriter, Query, Res};
+use bevy::prelude::{
+    Component, DetectChanges, Entity, In, InMut, Local, MessageWriter, Query, Res,
+};
 use egui::{Align2, Color32, FontId, Rect, Sense, Stroke, StrokeKind, Ui};
 use phichain_chart::beat::Beat;
 use phichain_chart::event::{LineEvent, LineEventKind, LineEventValue};
@@ -155,7 +157,7 @@ fn format_value(value: f32) -> String {
 }
 
 pub fn event_timeline_ui(
-    In((mut ui, timeline)): In<(Ui, Entity)>,
+    (InMut(ui), In(timeline)): (InMut<Ui>, In<Entity>),
     targets: TimelineTargets,
     ctx: TimelineContext,
     event_query: Query<(&LineEvent, Entity, Option<&Selected>, Option<&PendingOf>)>,
@@ -174,7 +176,6 @@ pub fn event_timeline_ui(
         return;
     };
     let viewport = ui.max_rect();
-    let ui = &mut ui;
 
     let track = |kind: LineEventKind| track_rect(viewport, kind);
 

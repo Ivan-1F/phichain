@@ -8,7 +8,7 @@ use phichain_chart::note::NoteKind;
 use phichain_game::curve_note_track::CurveNoteTrack;
 
 pub fn curve_note_track_inspector(
-    In(mut ui): In<Ui>,
+    InMut(ui): InMut<Ui>,
     track: Single<(Entity, CurveNoteTrack), With<Selected>>,
     mut edits: Edits,
 ) -> Result {
@@ -18,7 +18,7 @@ pub fn curve_note_track_inspector(
     let (entity, track) = track.into_inner();
     let mut editor = edits.component(entity, track.options, t!("history.edit_tracks", count = 1));
     editor.field(
-        &mut ui,
+        ui,
         "density",
         t!("tab.inspector.curve_note_track.density"),
         |ui, options| {
@@ -26,7 +26,7 @@ pub fn curve_note_track_inspector(
         },
     );
     editor.field(
-        &mut ui,
+        ui,
         "kind",
         t!("tab.inspector.curve_note_track.kind"),
         |ui, options| {
@@ -34,7 +34,7 @@ pub fn curve_note_track_inspector(
         },
     );
     editor.field(
-        &mut ui,
+        ui,
         "curve",
         t!("tab.inspector.curve_note_track.curve"),
         |ui, options| {
@@ -43,7 +43,7 @@ pub fn curve_note_track_inspector(
     );
     if editor.value().curve.is_steps() || editor.value().curve.is_elastic() {
         editor.field(
-            &mut ui,
+            ui,
             "parameter",
             t!("game.easing.parameter"),
             |ui, options| {

@@ -1,10 +1,9 @@
 use crate::selection::Select;
-use crate::timeline::container::laid_out_timelines;
+use crate::timeline::container::TimelineLayout;
 use crate::timeline::kind::timeline_selection;
 use crate::timeline::TimelineContext;
 use crate::utils::convert::BevyEguiConvert;
 use bevy::app::App;
-use bevy::ecs::system::SystemState;
 use bevy::prelude::*;
 use egui::{Color32, Sense, Stroke, StrokeKind, Ui};
 
@@ -23,13 +22,14 @@ impl Plugin for TimelineDragSelectionPlugin {
     }
 }
 
-pub fn timeline_drag_selection(ui: &mut Ui, world: &mut World) -> Result {
-    let mut state: SystemState<(
-        TimelineContext,
-        ResMut<TimelineDragSelection>,
-        Query<&Window>,
-    )> = SystemState::new(world);
-    let (ctx, mut selection, window_query) = state.get_mut(world)?;
+pub fn timeline_drag_selection(
+    InMut(ui): InMut<Ui>,
+    ctx: TimelineContext,
+    layout: TimelineLayout,
+    mut selection: ResMut<TimelineDragSelection>,
+    window_query: Query<&Window>,
+    mut commands: Commands,
+) -> Result {
     let viewport = ctx.viewport.0;
     let window = window_query.single()?;
     let Some(cursor_position) = window.cursor_position() else {
@@ -57,21 +57,25 @@ pub fn timeline_drag_selection(ui: &mut Ui, world: &mut World) -> Result {
                 .translate(egui::Vec2::new(ctx.viewport.0.min.x, 0.0));
             // ignore too small selections. e.g. click on a note
             if selection_rect.area() >= 0.001 {
-                let mut all = vec![];
-                for item in laid_out_timelines(world) {
-                    let rect =
-                        selection_rect.with_min_x(selection_rect.min.x.max(item.viewport.left()));
-                    let rect = rect.with_max_x(rect.max.x.min(item.viewport.right()));
-                    let selected = timeline_selection(
-                        world,
-                        item.timeline,
-                        rect.translate(egui::Vec2::new(-item.viewport.left(), 0.0)),
-                    );
-                    all.extend(selected);
-                }
-                let mut state: SystemState<MessageWriter<Select>> = SystemState::new(world);
-                let mut select_events = state.get_mut(world)?;
-                select_events.write(Select(all));
+                let parts: Vec<_> = layout
+                    .timelines()
+                    .map(|item| {
+                        let rect = selection_rect
+                            .with_min_x(selection_rect.min.x.max(item.viewport.left()));
+                        let rect = rect.with_max_x(rect.max.x.min(item.viewport.right()));
+                        (
+                            item.timeline,
+                            rect.translate(egui::Vec2::new(-item.viewport.left(), 0.0)),
+                        )
+                    })
+                    .collect();
+                commands.queue(move |world: &mut World| {
+                    let selected = parts
+                        .into_iter()
+                        .flat_map(|(timeline, rect)| timeline_selection(world, timeline, rect))
+                        .collect();
+                    world.write_message(Select(selected));
+                });
             }
         }
     }
@@ -80,12 +84,11 @@ pub fn timeline_drag_selection(ui: &mut Ui, world: &mut World) -> Result {
 }
 
 /// Draw the drag-selection marquee, above the timelines
-pub fn drag_selection_marquee_ui(ui: &mut Ui, world: &mut World) {
-    let mut state: SystemState<(TimelineContext, Res<TimelineDragSelection>)> =
-        SystemState::new(world);
-    let Ok((ctx, selection)) = state.get_mut(world) else {
-        return;
-    };
+pub fn drag_selection_marquee_ui(
+    InMut(ui): InMut<Ui>,
+    ctx: TimelineContext,
+    selection: Res<TimelineDragSelection>,
+) {
     let viewport = ctx.viewport.0;
 
     if let Some((start, now)) = selection.0 {

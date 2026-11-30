@@ -5,7 +5,7 @@ use egui::{Align, Layout, Ui};
 use phichain_chart::event::{LineEvent, LineEventKind};
 
 pub fn multiple_events_inspector(
-    In(mut ui): In<Ui>,
+    InMut(ui): InMut<Ui>,
     query: Query<(&LineEvent, Entity), With<Selected>>,
     mut edits: Edits,
 ) -> Result {

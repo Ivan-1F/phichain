@@ -128,14 +128,12 @@ pub mod common {
     use crate::constants::INDICATOR_POSITION;
     use crate::tab::timeline::TimelineViewport;
     use crate::timeline::container::{
-        insert_timeline, laid_out_timelines, move_separator, ordered_timelines, swap_timelines,
+        insert_timeline, move_separator, swap_timelines, LaidOutTimeline, TimelineLayout,
     };
     use crate::timeline::event::EventTimeline;
-    use crate::timeline::kind::timeline_name;
     use crate::timeline::note::NoteTimeline;
     use crate::timeline::TimelineContext;
     use crate::utils::convert::BevyEguiConvert;
-    use bevy::ecs::system::SystemState;
     use bevy::prelude::*;
     use egui::{
         Align, Align2, Color32, CornerRadius, FontId, Id, Layout, Rect, RichText, Sense, Ui,
@@ -149,7 +147,12 @@ pub mod common {
     const BEAT_LABEL_SIZE: f32 = 11.0;
 
     /// The same type → target menu is used by badges and the empty state.
-    fn creation_menu(ui: &mut Ui, world: &mut World, after: Option<Entity>) {
+    fn creation_menu(
+        ui: &mut Ui,
+        lines: &Query<(Entity, &Line)>,
+        commands: &mut Commands,
+        after: Option<Entity>,
+    ) {
         for (label, note) in [
             (t!("tab.timeline.note_timeline"), true),
             (t!("tab.timeline.event_timeline"), false),
@@ -166,7 +169,7 @@ pub mod common {
                 egui::ScrollArea::vertical()
                     .max_height(300.0)
                     .show(ui, |ui| {
-                        for (entity, line) in world.query::<(Entity, &Line)>().iter(world) {
+                        for (entity, line) in lines {
                             ui.push_id(entity, |ui| {
                                 if ui.button(&line.name).clicked() {
                                     target = Some(Some(entity));
@@ -175,11 +178,13 @@ pub mod common {
                         }
                     });
                 if let Some(target) = target {
-                    if note {
-                        insert_timeline(world, NoteTimeline, target, after);
-                    } else {
-                        insert_timeline(world, EventTimeline, target, after);
-                    }
+                    commands.queue(move |world: &mut World| {
+                        if note {
+                            insert_timeline(world, NoteTimeline, target, after);
+                        } else {
+                            insert_timeline(world, EventTimeline, target, after);
+                        }
+                    });
                     ui.close();
                     ui.ctx().request_repaint();
                 }
@@ -187,7 +192,11 @@ pub mod common {
         }
     }
 
-    pub fn empty_timeline_ui(ui: &mut Ui, world: &mut World) {
+    pub fn empty_timeline_ui(
+        InMut(ui): InMut<Ui>,
+        lines: Query<(Entity, &Line)>,
+        mut commands: Commands,
+    ) {
         let viewport = ui.clip_rect();
         let rect = Rect::from_min_max(
             egui::pos2(
@@ -212,16 +221,23 @@ pub mod common {
                         egui_phosphor::regular::PLUS,
                         t!("tab.timeline.create")
                     ),
-                    |ui| creation_menu(ui, world, None),
+                    |ui| creation_menu(ui, &lines, &mut commands, None),
                 );
             },
         );
     }
 
-    pub fn timeline_badge_ui(ui: &mut Ui, world: &mut World, timeline: Entity, viewport: Rect) {
+    pub fn timeline_badge_ui(
+        (InMut(ui), In((item, name))): (InMut<Ui>, In<(LaidOutTimeline, String)>),
+        layout: TimelineLayout,
+        lines: Query<(Entity, &Line)>,
+        mut commands: Commands,
+    ) {
+        let LaidOutTimeline {
+            timeline, viewport, ..
+        } = item;
         let id = Id::new(("timeline_badge", timeline));
         let popup_id = id.with("add_menu");
-        let name = timeline_name(world, timeline);
         let galley =
             ui.painter()
                 .layout_no_wrap(name.clone(), Default::default(), Default::default());
@@ -248,9 +264,9 @@ pub mod common {
             .into_iter()
             .flatten()
             .any(|dragged| {
-                ordered_timelines(world)
-                    .into_iter()
-                    .any(|timeline| dragged == Id::new(("timeline_badge", timeline)))
+                layout
+                    .timelines()
+                    .any(|item| dragged == Id::new(("timeline_badge", item.timeline)))
             });
         if dragging {
             egui::Popup::close_id(ui.ctx(), popup_id);
@@ -320,9 +336,9 @@ pub mod common {
             }
             egui::Popup::menu(&add)
                 .id(popup_id)
-                .show(|ui| creation_menu(ui, world, Some(timeline)));
+                .show(|ui| creation_menu(ui, &lines, &mut commands, Some(timeline)));
             if remove.clicked() {
-                world.despawn(timeline);
+                commands.entity(timeline).despawn();
                 egui::Popup::close_id(ui.ctx(), popup_id);
                 ui.ctx().request_repaint();
                 return;
@@ -340,7 +356,8 @@ pub mod common {
             }
         }
         if let Some(payload) = response.dnd_release_payload::<Entity>() {
-            swap_timelines(world, *payload, timeline);
+            let payload = *payload;
+            commands.queue(move |world: &mut World| swap_timelines(world, payload, timeline));
         }
     }
 
@@ -366,11 +383,7 @@ pub mod common {
         response
     }
 
-    pub fn beat_line_ui(ui: &mut Ui, world: &mut World) {
-        let mut state: SystemState<TimelineContext> = SystemState::new(world);
-        let Ok(ctx) = state.get_mut(world) else {
-            return;
-        };
+    pub fn beat_line_ui(InMut(ui): InMut<Ui>, ctx: TimelineContext) {
         let denom = ctx.settings.density;
         // labels sit above their lines, so lines just below the viewport can still show one
         let lines =
@@ -400,11 +413,7 @@ pub mod common {
     }
 
     /// Highlight the beat line under the cursor and show its full beat
-    pub fn cursor_beat_ui(ui: &mut Ui, world: &mut World) {
-        let mut state: SystemState<TimelineContext> = SystemState::new(world);
-        let Ok(ctx) = state.get_mut(world) else {
-            return;
-        };
+    pub fn cursor_beat_ui(InMut(ui): InMut<Ui>, ctx: TimelineContext) {
         let viewport = ctx.viewport.0.into_egui();
         let Some(pos) = ui.ctx().pointer_hover_pos() else {
             return;
@@ -429,9 +438,14 @@ pub mod common {
         ui.painter().galley(rect.min, galley, Color32::WHITE);
     }
 
-    pub fn separator_ui(ui: &mut Ui, world: &mut World) {
-        let viewport = world.resource::<TimelineViewport>().0.into_egui();
-        let timelines = laid_out_timelines(world);
+    pub fn separator_ui(
+        InMut(ui): InMut<Ui>,
+        viewport: Res<TimelineViewport>,
+        layout: TimelineLayout,
+        mut commands: Commands,
+    ) {
+        let viewport = viewport.0.into_egui();
+        let timelines: Vec<_> = layout.timelines().collect();
 
         let separators = timelines.len().saturating_sub(1);
         for (index, item) in timelines.iter().enumerate().take(separators) {
@@ -445,18 +459,13 @@ pub mod common {
                 .allocate_rect(rect, Sense::drag())
                 .on_hover_cursor(egui::CursorIcon::ResizeHorizontal);
             if response.dragged() {
-                let delta_x = response.drag_delta().x;
-                let delta_percent = delta_x / viewport.width();
-                move_separator(world, index, delta_percent);
+                let by = response.drag_delta().x / viewport.width();
+                commands.queue(move |world: &mut World| move_separator(world, index, by));
             }
         }
     }
 
-    pub fn indicator_ui(ui: &mut Ui, world: &mut World) {
-        let mut state: SystemState<TimelineContext> = SystemState::new(world);
-        let Ok(ctx) = state.get_mut(world) else {
-            return;
-        };
+    pub fn indicator_ui(InMut(ui): InMut<Ui>, ctx: TimelineContext) {
         ui.painter().rect_filled(
             egui::Rect::from_center_size(
                 egui::Pos2::new(
@@ -470,11 +479,7 @@ pub mod common {
         );
     }
 
-    pub fn bpm_change_ui(ui: &mut Ui, world: &mut World) {
-        let mut state: SystemState<(TimelineContext, Res<BpmIndex>)> = SystemState::new(world);
-        let Ok((ctx, bpm_index)) = state.get_mut(world) else {
-            return;
-        };
+    pub fn bpm_change_ui(InMut(ui): InMut<Ui>, ctx: TimelineContext, bpm_index: Res<BpmIndex>) {
         for point in bpm_index.points() {
             let y = ctx.time_to_y(bpm_index.time_at(point.beat));
 

@@ -27,7 +27,7 @@ fn edit_notes(
 }
 
 pub fn multiple_notes_inspector(
-    In(mut ui): In<Ui>,
+    InMut(ui): InMut<Ui>,
     query: SelectedNotes,
     mut edits: Edits,
 ) -> Result {

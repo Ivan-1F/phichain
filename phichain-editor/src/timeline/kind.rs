@@ -1,3 +1,4 @@
+use crate::ui::system::RunUiExt;
 use bevy::ecs::component::ComponentId;
 use bevy::ecs::system::SystemId;
 use bevy::prelude::*;
@@ -7,7 +8,7 @@ use egui::{Rect, Ui};
 #[derive(Debug, Clone, Copy)]
 pub struct TimelineKind {
     marker: ComponentId,
-    ui: SystemId<In<(Ui, Entity)>>,
+    ui: SystemId<(InMut<'static, Ui>, In<Entity>)>,
     drag_selection: SystemId<In<(Entity, Rect)>, Vec<Entity>>,
     name: SystemId<In<Entity>, String>,
 }
@@ -20,7 +21,7 @@ pub trait TimelineKindRegistrationExt {
     fn add_timeline_kind<T, M1, M2, M3>(
         &mut self,
         marker: T,
-        ui: impl IntoSystem<In<(Ui, Entity)>, (), M1> + 'static,
+        ui: impl IntoSystem<(InMut<'static, Ui>, In<Entity>), (), M1> + 'static,
         drag_selection: impl IntoSystem<In<(Entity, Rect)>, Vec<Entity>, M2> + 'static,
         name: impl IntoSystem<In<Entity>, String, M3> + 'static,
     ) -> &mut Self
@@ -32,7 +33,7 @@ impl TimelineKindRegistrationExt for App {
     fn add_timeline_kind<T, M1, M2, M3>(
         &mut self,
         _marker: T,
-        ui: impl IntoSystem<In<(Ui, Entity)>, (), M1> + 'static,
+        ui: impl IntoSystem<(InMut<'static, Ui>, In<Entity>), (), M1> + 'static,
         drag_selection: impl IntoSystem<In<(Entity, Rect)>, Vec<Entity>, M2> + 'static,
         name: impl IntoSystem<In<Entity>, String, M3> + 'static,
     ) -> &mut Self
@@ -62,13 +63,11 @@ fn timeline_kind(world: &World, timeline: Entity) -> Option<TimelineKind> {
 }
 
 /// Draw the timeline into the given [`Ui`], whose max rect is the timeline viewport
-pub fn timeline_ui(world: &mut World, ui: Ui, timeline: Entity) {
+pub fn timeline_ui(world: &mut World, ui: &mut Ui, timeline: Entity) -> Result {
     let Some(kind) = timeline_kind(world, timeline) else {
-        return;
+        return Ok(());
     };
-    if let Err(error) = world.run_system_with(kind.ui, (ui, timeline)) {
-        error!("Failed to draw timeline: {error}");
-    }
+    world.run_ui(kind.ui, (ui, timeline))
 }
 
 /// The entities inside the selection, a rect relative to the timeline where x is the x position and y is the time
@@ -106,17 +105,19 @@ mod tests {
     #[derive(Component)]
     struct Second;
 
+    fn no_ui(_: (InMut<Ui>, In<Entity>)) {}
+
     fn kind_app() -> App {
         let mut app = App::new();
         app.add_timeline_kind(
             First,
-            |_: In<(Ui, Entity)>| {},
+            no_ui,
             |In((timeline, _)): In<(Entity, Rect)>| vec![timeline],
             |_: In<Entity>| "first".to_owned(),
         )
         .add_timeline_kind(
             Second,
-            |_: In<(Ui, Entity)>| {},
+            no_ui,
             |_: In<(Entity, Rect)>| vec![],
             |_: In<Entity>| "second".to_owned(),
         );
