@@ -22,7 +22,7 @@ fn frame(
     app: &mut App,
     ctx: &Context,
     events: Vec<Event>,
-    draw: &mut impl FnMut(&mut World, egui::Ui),
+    draw: &mut impl FnMut(&mut World, &mut egui::Ui),
 ) -> Vec<(String, Pos2)> {
     let mut output = ctx.run_ui(
         RawInput {
@@ -32,7 +32,7 @@ fn frame(
         },
         |ctx| {
             egui::CentralPanel::default().show(ctx, |ui| {
-                draw(app.world_mut(), ui.new_child(egui::UiBuilder::new()));
+                draw(app.world_mut(), ui);
             });
         },
     );
@@ -74,7 +74,12 @@ fn key(key: Key) -> Event {
     }
 }
 
-fn click(app: &mut App, ctx: &Context, pos: Pos2, draw: &mut impl FnMut(&mut World, egui::Ui)) {
+fn click(
+    app: &mut App,
+    ctx: &Context,
+    pos: Pos2,
+    draw: &mut impl FnMut(&mut World, &mut egui::Ui),
+) {
     frame(
         app,
         ctx,
@@ -103,7 +108,7 @@ fn bpm_app() -> App {
     app
 }
 
-fn draw_bpm_tab(world: &mut World, ui: egui::Ui) {
+fn draw_bpm_tab(world: &mut World, ui: &mut egui::Ui) {
     world
         .run_system_once_with(crate::tab::bpm_list::bpm_list_tab, ui)
         .unwrap();
@@ -412,7 +417,7 @@ fn project_fields_preview_commit_and_cancel_through_the_same_component_history()
     open_document(app.world_mut());
     let name = |app: &App| app.world().get::<ProjectMeta>(entity).unwrap().name.clone();
     let ctx = Context::default();
-    let mut draw = |world: &mut World, ui: egui::Ui| {
+    let mut draw = |world: &mut World, ui: &mut egui::Ui| {
         world
             .run_system_once_with(crate::tab::chart_basic_setting::chart_basic_setting_tab, ui)
             .unwrap();
@@ -483,14 +488,14 @@ fn easing_handles_follow_screen_axes_and_record_the_release_movement() {
             open_document(app.world_mut());
             let ctx = Context::default();
             let graph = Rect::from_min_size(egui::pos2(100.0, 100.0), egui::vec2(200.0, 200.0));
-            let mut draw = |world: &mut World, mut ui: egui::Ui| {
+            let mut draw = |world: &mut World, ui: &mut egui::Ui| {
                 let options = world.get::<CurveNoteTrackOptions>(entity).unwrap().clone();
                 let mut state: SystemState<Edits> = SystemState::new(world);
                 state
                     .get_mut(world)
                     .unwrap()
                     .component(entity, &options, "curve")
-                    .edit(&mut ui, "graph", |ui, options| {
+                    .edit(ui, "graph", |ui, options| {
                         ui.add(
                             EasingGraph::new(&mut options.curve)
                                 .rect(graph)
@@ -587,7 +592,7 @@ fn easing_parameter_drag_forms_one_edit_for_steps_and_elastic() {
         open_document(app.world_mut());
         let ctx = Context::default();
         let rect = std::cell::Cell::new(Rect::NOTHING);
-        let mut draw = |world: &mut World, mut ui: egui::Ui| {
+        let mut draw = |world: &mut World, ui: &mut egui::Ui| {
             let options = world.get::<CurveNoteTrackOptions>(entity).unwrap().clone();
             let mut state: SystemState<Edits> = SystemState::new(world);
             rect.set(
@@ -595,7 +600,7 @@ fn easing_parameter_drag_forms_one_edit_for_steps_and_elastic() {
                     .get_mut(world)
                     .unwrap()
                     .component(entity, &options, "parameter")
-                    .edit(&mut ui, "parameter", |ui, options| {
+                    .edit(ui, "parameter", |ui, options| {
                         ui.add(EasingParameter(&mut options.curve))
                     })
                     .inner
@@ -685,7 +690,7 @@ fn event_inspector_switches_mode_immediately_and_keeps_separate_edits() {
         .id();
     open_document(app.world_mut());
     let ctx = Context::default();
-    let mut draw = |world: &mut World, ui| {
+    let mut draw = |world: &mut World, ui: &mut egui::Ui| {
         world
             .run_system_once_with(crate::tab::inspector::inspector_ui_system, ui)
             .unwrap();
@@ -762,7 +767,7 @@ fn event_timeline_applies_handle_edits_and_undo_restores_the_range() {
             crate::timeline::target::TimelineOf(line),
         ))
         .id();
-    let mut draw = |world: &mut World, mut ui: egui::Ui| {
+    let mut draw = |world: &mut World, ui: &mut egui::Ui| {
         let ui = ui.new_child(
             egui::UiBuilder::new()
                 .max_rect(Rect::from_min_size(Pos2::ZERO, egui::vec2(600.0, 800.0))),

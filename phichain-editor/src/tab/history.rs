@@ -2,7 +2,7 @@ use crate::editing::history::{EditorHistory, HistoryEntry};
 use bevy::prelude::*;
 use egui::{RichText, ScrollArea, Sense, Ui, UiBuilder};
 
-pub fn history_tab(In(mut ui): In<Ui>, history: Res<EditorHistory>, mut commands: Commands) {
+pub fn history_tab(InMut(ui): InMut<Ui>, history: Res<EditorHistory>, mut commands: Commands) {
     let position = history.position();
     let saved = history.saved_position();
     let entries: Vec<_> = history.entries().collect();
@@ -18,7 +18,7 @@ pub fn history_tab(In(mut ui): In<Ui>, history: Res<EditorHistory>, mut commands
     ScrollArea::vertical()
         .auto_shrink([false, false])
         .stick_to_bottom(true)
-        .show(&mut ui, |ui| {
+        .show(ui, |ui| {
             if clickable_row(ui, position == 0, |ui| {
                 ui.label(RichText::new(t!("tab.history.open_project")).weak());
             })

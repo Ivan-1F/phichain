@@ -21,37 +21,25 @@ use crate::tab::line_list::line_list_tab;
 use crate::tab::settings::settings_tab;
 use crate::tab::timeline::timeline_tab;
 use crate::tab::timeline_setting::timeline_setting_tab;
+use bevy::ecs::system::{RegisteredSystemError, SystemId};
 use bevy::platform::collections::HashMap;
 use bevy::prelude::*;
-use egui::{Ui, UiBuilder};
-
-#[allow(dead_code)]
-pub fn empty_tab(In(_): In<Ui>) {}
-
-pub struct RegisteredTab {
-    system: Box<dyn System<In = In<Ui>, Out = ()>>,
-}
-
-impl RegisteredTab {
-    pub fn run(&mut self, world: &mut World, ui: &mut Ui) {
-        let child = ui.new_child(
-            UiBuilder::new()
-                .max_rect(ui.max_rect())
-                .layout(*ui.layout()),
-        );
-        let _ = self.system.run(child, world);
-    }
-}
+use egui::Ui;
 
 #[derive(Resource, Deref, Default)]
-pub struct TabRegistry(HashMap<Identifier, RegisteredTab>);
+pub struct TabRegistry(HashMap<Identifier, SystemId<InMut<'static, Ui>>>);
 
-impl TabRegistry {
-    pub fn tab_ui(&mut self, ui: &mut Ui, world: &mut World, tab: &Identifier) {
-        if let Some(tab) = self.0.get_mut(tab) {
-            tab.run(world, ui);
-        } else {
-            ui.colored_label(egui::Color32::RED, "Tab does not exist.".to_string());
+/// Show a tab, or the error its system returned
+pub fn tab_ui(ui: &mut Ui, world: &mut World, tab: &Identifier) {
+    let Some(&system) = world.resource::<TabRegistry>().get(tab) else {
+        ui.colored_label(ui.visuals().error_fg_color, "Tab does not exist.");
+        return;
+    };
+    match world.run_system_with(system, ui) {
+        Ok(()) | Err(RegisteredSystemError::Skipped(_)) => {}
+        Err(error) => {
+            error_once!("Failed to show tab {tab}: {error}");
+            ui.colored_label(ui.visuals().error_fg_color, error.to_string());
         }
     }
 }
@@ -106,32 +94,24 @@ impl Plugin for TabPlugin {
 }
 
 pub trait TabRegistrationExt {
-    fn register_tab<M1>(
+    fn register_tab<M>(
         &mut self,
         id: impl IntoIdentifier,
-        system: impl IntoSystem<In<Ui>, (), M1>,
+        system: impl IntoSystem<InMut<'static, Ui>, (), M> + 'static,
     ) -> &mut Self;
 }
 
 impl TabRegistrationExt for App {
-    fn register_tab<M1>(
+    fn register_tab<M>(
         &mut self,
         id: impl IntoIdentifier,
-        system: impl IntoSystem<In<Ui>, (), M1>,
+        system: impl IntoSystem<InMut<'static, Ui>, (), M> + 'static,
     ) -> &mut Self {
+        let system = self.world_mut().register_system(system);
         self.world_mut()
-            .resource_scope(|world, mut registry: Mut<TabRegistry>| {
-                registry.0.insert(
-                    id.into_identifier(),
-                    RegisteredTab {
-                        system: Box::new({
-                            let mut sys = IntoSystem::into_system(system);
-                            sys.initialize(world);
-                            sys
-                        }),
-                    },
-                )
-            });
+            .resource_mut::<TabRegistry>()
+            .0
+            .insert(id.into_identifier(), system);
         self
     }
 }

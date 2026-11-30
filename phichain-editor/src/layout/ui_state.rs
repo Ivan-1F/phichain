@@ -1,13 +1,12 @@
 use crate::identifier::{Identifier, IntoIdentifier};
 use crate::layout::dock_style::{paint_active_tab, show_dock_area};
-use crate::tab::{EditorTab, TabRegistry};
+use crate::tab::{tab_ui, EditorTab};
 use bevy::prelude::{Resource, World};
 use egui_dock::{DockState, NodeIndex};
 use serde::{Deserialize, Serialize};
 
 struct TabViewer<'a> {
     world: &'a mut World,
-    registry: &'a mut TabRegistry,
     active_tabs: Vec<Identifier>,
 }
 
@@ -51,10 +50,9 @@ impl Default for UiState {
 }
 
 impl UiState {
-    pub fn ui(&mut self, world: &mut World, registry: &mut TabRegistry, ui: &mut egui::Ui) {
+    pub fn ui(&mut self, world: &mut World, ui: &mut egui::Ui) {
         let mut tab_viewer = TabViewer {
             world,
-            registry,
             active_tabs: self
                 .state
                 .iter_all_nodes()
@@ -83,7 +81,7 @@ impl egui_dock::TabViewer for TabViewer<'_> {
         let title = self.title(tab).text().to_owned();
         ui.response()
             .widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Panel, true, &title));
-        self.registry.tab_ui(ui, self.world, tab);
+        tab_ui(ui, self.world, tab);
     }
 
     fn on_tab_button(&mut self, tab: &mut Self::Tab, response: &egui::Response) {
@@ -104,13 +102,8 @@ impl egui_dock::TabViewer for TabViewer<'_> {
         *tab != EditorTab::Game.into_identifier()
     }
 
-    fn scroll_bars(&self, tab: &Self::Tab) -> [bool; 2] {
-        if *tab == EditorTab::Game.into_identifier()
-            || *tab == EditorTab::Timeline.into_identifier()
-        {
-            [false, false]
-        } else {
-            [true, true]
-        }
+    /// Tabs that scroll use their own scroll areas
+    fn scroll_bars(&self, _: &Self::Tab) -> [bool; 2] {
+        [false, false]
     }
 }

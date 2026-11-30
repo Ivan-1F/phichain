@@ -365,10 +365,8 @@ fn ui_system(world: &mut World) {
         });
     });
 
-    world.resource_scope(|world: &mut World, mut registry: Mut<TabRegistry>| {
-        world.resource_scope(|world: &mut World, mut ui_state: Mut<UiState>| {
-            ui_state.ui(world, &mut registry, &mut viewport);
-        });
+    world.resource_scope(|world: &mut World, mut ui_state: Mut<UiState>| {
+        ui_state.ui(world, &mut viewport);
     });
 }
 

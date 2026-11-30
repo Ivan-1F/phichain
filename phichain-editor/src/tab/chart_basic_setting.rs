@@ -6,7 +6,7 @@ use phichain_chart::offset::Offset;
 use phichain_chart::project::ProjectMeta;
 
 pub fn chart_basic_setting_tab(
-    In(mut ui): In<Ui>,
+    InMut(ui): InMut<Ui>,
     settings: Single<(Entity, &Offset, &ProjectMeta), With<ProjectId>>,
     mut edits: Edits,
 ) {
@@ -14,7 +14,7 @@ pub fn chart_basic_setting_tab(
     edits
         .component(entity, offset, t!("history.edit_offset"))
         .field(
-            &mut ui,
+            ui,
             "offset",
             t!("tab.chart_basic_setting.offset"),
             |ui, offset| {
@@ -23,7 +23,7 @@ pub fn chart_basic_setting_tab(
         );
     let mut editor = edits.component(entity, meta, t!("history.edit_meta"));
     editor.field(
-        &mut ui,
+        ui,
         "name",
         t!("tab.chart_basic_setting.name"),
         |ui, meta| {
@@ -31,7 +31,7 @@ pub fn chart_basic_setting_tab(
         },
     );
     editor.field(
-        &mut ui,
+        ui,
         "level",
         t!("tab.chart_basic_setting.level"),
         |ui, meta| {
@@ -39,7 +39,7 @@ pub fn chart_basic_setting_tab(
         },
     );
     editor.field(
-        &mut ui,
+        ui,
         "composer",
         t!("tab.chart_basic_setting.composer"),
         |ui, meta| {
@@ -47,7 +47,7 @@ pub fn chart_basic_setting_tab(
         },
     );
     editor.field(
-        &mut ui,
+        ui,
         "charter",
         t!("tab.chart_basic_setting.charter"),
         |ui, meta| {
@@ -55,7 +55,7 @@ pub fn chart_basic_setting_tab(
         },
     );
     editor.field(
-        &mut ui,
+        ui,
         "illustrator",
         t!("tab.chart_basic_setting.illustrator"),
         |ui, meta| {

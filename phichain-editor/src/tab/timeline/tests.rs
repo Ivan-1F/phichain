@@ -127,7 +127,7 @@ fn render(world: &mut World, ctx: &Context, events: Vec<Event>) -> egui::FullOut
                 .set_cursor_position(ctx.pointer_hover_pos().map(|pos| Vec2::new(pos.x, pos.y)));
             egui::CentralPanel::default().show(ctx, |ui| {
                 // Render the real panel, including its overlapping drag-selection surface.
-                timeline_tab(In(ui.new_child(egui::UiBuilder::new())), world);
+                timeline_tab(InMut(ui), world).unwrap();
             });
         },
     );

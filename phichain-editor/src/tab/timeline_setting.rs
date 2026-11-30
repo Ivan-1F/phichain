@@ -5,14 +5,12 @@ use egui::Ui;
 
 use super::timeline::NoteSideFilter;
 
-pub fn timeline_setting_tab(In(mut ui): In<Ui>, world: &mut World) {
-    let mut timeline_settings = world.resource_mut::<TimelineSettings>();
-
+pub fn timeline_setting_tab(InMut(ui): InMut<Ui>, mut timeline_settings: ResMut<TimelineSettings>) {
     egui::Grid::new("timeline_setting_grid")
         .num_columns(2)
         .spacing([20.0, 2.0])
         .striped(true)
-        .show(&mut ui, |ui| {
+        .show(ui, |ui| {
             let label = ui.label(t!("tab.timeline_setting.zoom"));
             ui.add(
                 egui::DragValue::new(&mut timeline_settings.zoom)

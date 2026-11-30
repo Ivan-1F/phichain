@@ -15,7 +15,7 @@ use crate::{timeline, waveform};
 use phichain_chart::note::Note;
 use phichain_game::Paused;
 
-pub fn timeline_tab(In(mut ui): In<Ui>, world: &mut World) {
+pub fn timeline_tab(InMut(ui): InMut<Ui>, world: &mut World) -> Result {
     let clip_rect = ui.clip_rect();
     ui.painter()
         .rect_filled(clip_rect, 0.0, egui::Color32::BLACK);
@@ -33,20 +33,19 @@ pub fn timeline_tab(In(mut ui): In<Ui>, world: &mut World) {
     layout_timelines(world);
     let timelines = laid_out_timelines(world);
     if timelines.is_empty() {
-        timeline::common::empty_timeline_ui(&mut ui, world);
-        return;
+        timeline::common::empty_timeline_ui(ui, world);
+        return Ok(());
     }
 
     if ui.rect_contains_pointer(clip_rect) {
-        scroll_timeline(&ui, world);
+        scroll_timeline(ui, world);
     }
 
     // background
-    waveform::draw(&ui, world, clip_rect);
-    timeline::common::beat_line_ui(&mut ui, world);
-    timeline::common::bpm_change_ui(&mut ui, world);
-    // TODO bevy-0.16: make timeline_tab return Result and handle error using ? operator when register_tab supports systems returning Result
-    let _ = timeline::drag_selection::timeline_drag_selection(&mut ui, world);
+    waveform::draw(ui, world, clip_rect);
+    timeline::common::beat_line_ui(ui, world);
+    timeline::common::bpm_change_ui(ui, world);
+    timeline::drag_selection::timeline_drag_selection(ui, world)?;
 
     // content
     for item in &timelines {
@@ -60,14 +59,15 @@ pub fn timeline_tab(In(mut ui): In<Ui>, world: &mut World) {
     }
 
     // overlay
-    timeline::common::indicator_ui(&mut ui, world);
-    timeline::common::cursor_beat_ui(&mut ui, world);
+    timeline::common::indicator_ui(ui, world);
+    timeline::common::cursor_beat_ui(ui, world);
     for item in &timelines {
-        timeline::common::timeline_badge_ui(&mut ui, world, item.timeline, item.viewport);
+        timeline::common::timeline_badge_ui(ui, world, item.timeline, item.viewport);
     }
-    pending_status_ui(&mut ui, world);
-    timeline::common::separator_ui(&mut ui, world);
-    timeline::drag_selection::drag_selection_marquee_ui(&mut ui, world);
+    pending_status_ui(ui, world);
+    timeline::common::separator_ui(ui, world);
+    timeline::drag_selection::drag_selection_marquee_ui(ui, world);
+    Ok(())
 }
 
 /// Scroll seeks the chart and zoom scales the timeline

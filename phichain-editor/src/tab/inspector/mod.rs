@@ -68,7 +68,7 @@ impl Plugin for InspectorPlugin {
     }
 }
 
-pub fn inspector_ui_system(In(mut ui): In<Ui>, world: &mut World) {
+pub fn inspector_ui_system(InMut(ui): InMut<Ui>, world: &mut World) {
     let inspectors = world
         .query::<&mut Inspector>()
         .iter(world)

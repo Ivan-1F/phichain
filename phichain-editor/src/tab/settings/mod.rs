@@ -77,8 +77,8 @@ enum SettingCategories {
     Hotkey,
 }
 
-pub fn settings_tab(In(mut ui): In<Ui>, world: &mut World) {
-    settings_ui(&mut ui, world);
+pub fn settings_tab(InMut(ui): InMut<Ui>, world: &mut World) {
+    settings_ui(ui, world);
 }
 
 const SIDEBAR_WIDTH: f32 = 140.0;

@@ -11,7 +11,7 @@ use phichain_game::bpm::BpmIndex;
 use phichain_game::ChartTime;
 
 pub fn bpm_list_tab(
-    In(mut ui): In<Ui>,
+    InMut(ui): InMut<Ui>,
     points: Query<(Entity, &BpmPointId, &BpmPoint)>,
     timeline_settings: Res<TimelineSettings>,
     chart_time: Res<ChartTime>,
@@ -20,7 +20,7 @@ pub fn bpm_list_tab(
 ) {
     let mut points: Vec<_> = points.iter().collect();
     points.sort_by_key(|(_, id, point)| (point.beat, **id));
-    ScrollArea::vertical().show(&mut ui, |ui| {
+    ScrollArea::vertical().show(ui, |ui| {
         for (index, (entity, _, point)) in points.iter().enumerate() {
             ui.push_id(*entity, |ui| {
                 ui.horizontal_top(|ui| {

@@ -12,24 +12,22 @@ use bevy_egui::{EguiContext, PrimaryEguiContext};
 use bevy_persistent::Persistent;
 use egui::Ui;
 
-pub fn game_tab(In(ui): In<Ui>, world: &mut World) {
-    let aspect_ratio = &world
-        .resource::<Persistent<EditorSettings>>()
-        .game
-        .aspect_ratio;
+pub fn game_tab(
+    InMut(ui): InMut<Ui>,
+    settings: Res<Persistent<EditorSettings>>,
+    mut game_viewport: ResMut<GameViewport>,
+    mut shared_game_viewport: ResMut<phichain_game::GameViewport>,
+) {
     let clip_rect = ui.clip_rect();
-    let viewport = match aspect_ratio {
+    let viewport = match settings.game.aspect_ratio {
         AspectRatio::Free => clip_rect,
         AspectRatio::Fixed { width, height } => {
             utils::misc::keep_aspect_ratio(clip_rect, width / height)
         }
     };
 
-    let mut game_viewport = world.resource_mut::<GameViewport>();
     game_viewport.0 = viewport.into_bevy();
-
-    let mut game_viewport = world.resource_mut::<phichain_game::GameViewport>();
-    game_viewport.0 = viewport.into_bevy();
+    shared_game_viewport.0 = viewport.into_bevy();
 }
 
 pub struct GameTabPlugin;

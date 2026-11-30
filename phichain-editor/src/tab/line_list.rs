@@ -421,6 +421,6 @@ impl<'w, 's> LineList<'w, 's> {
     }
 }
 
-pub fn line_list_tab(In(mut ui): In<Ui>, param: LineListParams) {
-    LineList::new(param).show(&mut ui);
+pub fn line_list_tab(InMut(ui): InMut<Ui>, param: LineListParams) {
+    LineList::new(param).show(ui);
 }
