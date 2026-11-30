@@ -1,9 +1,4 @@
-use bevy::log::warn;
-use bevy::prelude::{
-    on_message, resource_exists, App, Assets, Commands, Entity, IntoScheduleConfigs, IntoSystem,
-    KeyCode, Message, MessageReader, MessageWriter, Mut, On, Plugin, PreUpdate, Query, Res, ResMut,
-    Result, Single, SystemCondition, Update, With, World,
-};
+use bevy::prelude::*;
 
 use crate::action::ActionRegistrationExt;
 use crate::editing::history::EditorHistory;

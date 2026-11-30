@@ -5,6 +5,7 @@ pub mod meta;
 use std::env;
 use std::path::PathBuf;
 
+use anyhow::Context as ContextExt;
 use bevy::asset::RenderAssetUsages;
 use bevy::prelude::*;
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
@@ -331,18 +332,15 @@ fn build_hit_sound_assets(
 }
 
 fn decode_audio(data: Vec<u8>) -> anyhow::Result<AudioSource> {
-    let sound = anyhow::Context::context(
-        StaticSoundData::from_cursor(std::io::Cursor::new(data)),
-        "failed to decode audio",
-    )?;
+    let sound = StaticSoundData::from_cursor(std::io::Cursor::new(data))
+        .context("failed to decode audio")?;
     Ok(AudioSource { sound })
 }
 
 fn load_editor_audio(world: &mut World) -> anyhow::Result<()> {
     let path = editor_audio_dir().join("metronome.wav");
-    let bytes = anyhow::Context::with_context(std::fs::read(&path), || {
-        format!("failed to read {}", path.display())
-    })?;
+    let bytes =
+        std::fs::read(&path).with_context(|| format!("failed to read {}", path.display()))?;
     let source = decode_audio(bytes)?;
     let handle = world.resource_mut::<Assets<AudioSource>>().add(source);
     world.insert_resource(EditorAudioAssets { metronome: handle });
