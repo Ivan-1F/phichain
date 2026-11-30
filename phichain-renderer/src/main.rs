@@ -149,7 +149,7 @@ fn setup(
     commands.spawn((
         Camera2d,
         RenderTarget::Image(target_handle.clone().into()),
-        // The target is already sRGB; tonemapping would double-encode.
+        // The editor uses the same value, so the rendered video matches its preview
         Tonemapping::None,
         IsDefaultUiCamera,
         args.video.msaa.into_msaa(),

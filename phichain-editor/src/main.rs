@@ -85,6 +85,7 @@ use crate::ui::system::RunUiExt;
 use crate::ui::UiPlugin;
 use crate::zoom::ZoomPlugin;
 use bevy::camera::visibility::RenderLayers;
+use bevy::core_pipeline::tonemapping::Tonemapping;
 use bevy::diagnostic::FrameTimeDiagnosticsPlugin;
 use bevy::log::LogPlugin;
 use bevy::prelude::*;
@@ -379,7 +380,13 @@ fn ui_system(world: &mut World) {
 
 fn setup_system(mut commands: Commands) {
     // Game camera renders directly to screen, viewport constrained to game_tab's clip_rect
-    commands.spawn((Camera2d, GameCamera, IsDefaultUiCamera));
+    commands.spawn((
+        Camera2d,
+        // The renderer uses the same value, so the preview matches the rendered video
+        Tonemapping::None,
+        GameCamera,
+        IsDefaultUiCamera,
+    ));
 }
 
 fn setup_egui_system(mut commands: Commands, mut egui_global_settings: ResMut<EguiGlobalSettings>) {
