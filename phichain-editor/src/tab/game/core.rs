@@ -1,5 +1,4 @@
 use crate::constants::PENDING_OPACITY;
-use crate::project::project_loaded;
 use crate::selection::{Selected, SelectedLine};
 use crate::settings::{EditorSettings, ShowLineAnchorOption};
 use bevy::prelude::*;
@@ -7,7 +6,7 @@ use bevy_persistent::Persistent;
 use bevy_prototype_lyon::prelude::*;
 use phichain_chart::line::Line;
 use phichain_chart::note::Note;
-use phichain_chart::project::ProjectMeta;
+use phichain_chart::project::{Project, ProjectMeta};
 use phichain_game::core::HoldComponent;
 use phichain_game::curve_note_track::CurveNote;
 use phichain_game::GameConfig;
@@ -17,22 +16,31 @@ pub struct CoreGamePlugin;
 
 impl Plugin for CoreGamePlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Update, sync_game_config_system.run_if(project_loaded()))
-            .add_systems(Update, update_note_tint_system.run_if(project_loaded()))
-            .add_systems(
-                Update,
-                sync_hold_components_tint_system
-                    .after(update_note_tint_system)
-                    .run_if(project_loaded()),
-            )
-            .add_systems(
-                Update,
-                update_line_tint_system
-                    .after(phichain_game::core::update_line_system)
-                    .run_if(project_loaded()),
-            )
-            .add_systems(Update, update_anchor_marker_system.run_if(project_loaded()))
-            .add_observer(create_anchor_marker_observer);
+        app.add_systems(
+            Update,
+            sync_game_config_system.run_if(resource_exists::<Project>),
+        )
+        .add_systems(
+            Update,
+            update_note_tint_system.run_if(resource_exists::<Project>),
+        )
+        .add_systems(
+            Update,
+            sync_hold_components_tint_system
+                .after(update_note_tint_system)
+                .run_if(resource_exists::<Project>),
+        )
+        .add_systems(
+            Update,
+            update_line_tint_system
+                .after(phichain_game::core::update_line_system)
+                .run_if(resource_exists::<Project>),
+        )
+        .add_systems(
+            Update,
+            update_anchor_marker_system.run_if(resource_exists::<Project>),
+        )
+        .add_observer(create_anchor_marker_observer);
     }
 }
 

@@ -3,9 +3,9 @@ use bevy_kira_audio::prelude::*;
 use bevy_persistent::Persistent;
 use phichain_assets::HitSoundAssets;
 use phichain_chart::note::{Note, NoteKind};
+use phichain_chart::project::Project;
 use phichain_game::bpm::BpmIndex;
 
-use crate::project::project_loaded;
 use crate::settings::EditorSettings;
 use phichain_game::{ChartTime, Paused};
 
@@ -13,7 +13,10 @@ pub struct HitSoundPlugin;
 
 impl Plugin for HitSoundPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Update, play_hit_sound_system.run_if(project_loaded()));
+        app.add_systems(
+            Update,
+            play_hit_sound_system.run_if(resource_exists::<Project>),
+        );
     }
 }
 

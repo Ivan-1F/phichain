@@ -19,28 +19,21 @@ use phichain_game::serialization::{serialize_chart, SerializeChartParam, Seriali
 use serde_json::json;
 use std::path::PathBuf;
 
-/// A [SystemCondition] represents the project is loaded
-pub fn project_loaded() -> impl SystemCondition<()> {
-    IntoSystem::into_system(resource_exists::<Project>)
-}
-
-/// A [SystemCondition] represents the project is not loaded
-pub fn project_not_loaded() -> impl SystemCondition<()> {
-    IntoSystem::into_system(resource_exists::<Project>.map(|x| !x))
-}
-
 pub struct ProjectPlugin;
 
 impl Plugin for ProjectPlugin {
     fn build(&self, app: &mut App) {
         app.add_message::<LoadProject>()
-            .add_systems(Update, load_project_system.run_if(project_not_loaded()))
+            .add_systems(
+                Update,
+                load_project_system.run_if(not(resource_exists::<Project>)),
+            )
             .add_systems(Update, waveform::poll_waveform_system)
             .add_message::<UnloadProject>()
             .add_systems(
                 PreUpdate,
                 unload_project_system
-                    .run_if(project_loaded())
+                    .run_if(resource_exists::<Project>)
                     .run_if(on_message::<UnloadProject>),
             )
             .add_observer(project_loading_result_observer)
@@ -122,7 +115,7 @@ pub struct LoadProject(pub PathBuf);
 /// - [crate::selection::SelectedLine] will be inserted into the world
 /// - Audio playback resources ([phichain_game::audio::InstanceHandle], [phichain_game::audio::AudioDuration] and [phichain_game::audio::AudioAssetId]) will be inserted into the world
 /// - After all resources and entities above are added, [Project] will be inserted into the world,
-///   indicating the editor is now in editing mode: all systems with run condition [`project_loaded`] will start working
+///   indicating the editor is now in editing mode: all systems gated on `resource_exists::<Project>` will start working
 fn load_project_system(
     mut commands: Commands,
     mut events: MessageReader<LoadProject>,

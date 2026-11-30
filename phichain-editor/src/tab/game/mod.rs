@@ -1,7 +1,6 @@
 pub mod core;
 
 use self::core::CoreGamePlugin;
-use crate::project::project_loaded;
 use crate::settings::{AspectRatio, EditorSettings};
 use crate::utils;
 use crate::utils::convert::BevyEguiConvert;
@@ -11,6 +10,7 @@ use bevy::window::PrimaryWindow;
 use bevy_egui::{EguiContext, PrimaryEguiContext};
 use bevy_persistent::Persistent;
 use egui::Ui;
+use phichain_chart::project::Project;
 
 pub fn game_tab(
     InMut(ui): InMut<Ui>,
@@ -37,7 +37,7 @@ impl Plugin for GameTabPlugin {
         app.insert_resource(GameViewport(Rect::from_corners(Vec2::ZERO, Vec2::ZERO)))
             .add_systems(
                 PostUpdate,
-                update_game_camera_viewport_system.run_if(project_loaded()),
+                update_game_camera_viewport_system.run_if(resource_exists::<Project>),
             )
             .add_plugins(CoreGamePlugin);
     }

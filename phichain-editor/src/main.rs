@@ -63,8 +63,8 @@ use crate::logging::custom_layer;
 use crate::metronome::MetronomePlugin;
 use crate::misc::MiscPlugin;
 use crate::notification::NotificationPlugin;
-use crate::project::project_loaded;
 use crate::project::LoadProject;
+use crate::project::Project;
 use crate::project::ProjectPlugin;
 use crate::recent_projects::RecentProjectsPlugin;
 use crate::respack::RespackPlugin;
@@ -114,13 +114,13 @@ fn main() {
 
     let mut app = App::new();
 
-    app.configure_sets(Update, GameSet.run_if(project_loaded()))
+    app.configure_sets(Update, GameSet.run_if(resource_exists::<Project>))
         .configure_sets(
             Update,
             (EditorSet::Edit, EditorSet::Update)
                 .chain()
                 .before(GameSet)
-                .run_if(project_loaded()),
+                .run_if(resource_exists::<Project>),
         )
         .insert_resource(ClearColor(Color::BLACK))
         .add_plugins(ReqwestPlugin::default())
@@ -189,7 +189,10 @@ fn main() {
             setup_egui_image_loader_system.run_if(run_once),
         )
         .add_systems(EguiPrimaryContextPass, sync_fonts_system)
-        .add_systems(EguiPrimaryContextPass, ui_system.run_if(project_loaded()))
+        .add_systems(
+            EguiPrimaryContextPass,
+            ui_system.run_if(resource_exists::<Project>),
+        )
         .add_systems(
             Startup,
             (apply_args_config_system, apply_editor_settings_system),

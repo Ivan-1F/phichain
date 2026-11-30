@@ -1,7 +1,6 @@
 use crate::action::ActionRegistrationExt;
 use crate::hotkey::{Hotkey, HotkeyContext, HotkeyExt};
 use crate::identifier::{Identifier, IntoIdentifier};
-use crate::project::project_loaded;
 use crate::settings::EditorSettings;
 use bevy::prelude::*;
 use bevy_egui::{egui, EguiContexts};
@@ -66,11 +65,17 @@ impl Plugin for TimingPlugin {
                 TimingHotkeys::Forward,
                 Hotkey::new(KeyCode::BracketRight, vec![]),
             )
-            .add_systems(Update, progress_control_system.run_if(project_loaded()))
-            .add_systems(Update, forward_seek_request_system.run_if(project_loaded()))
             .add_systems(
                 Update,
-                forward_pause_toggle_request_system.run_if(project_loaded()),
+                progress_control_system.run_if(resource_exists::<Project>),
+            )
+            .add_systems(
+                Update,
+                forward_seek_request_system.run_if(resource_exists::<Project>),
+            )
+            .add_systems(
+                Update,
+                forward_pause_toggle_request_system.run_if(resource_exists::<Project>),
             )
             .insert_resource(Timing::new())
             .init_resource::<PendingSeek>()

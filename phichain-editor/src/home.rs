@@ -10,7 +10,7 @@ use crate::{
     editing::line::new_line,
     file::{pick_file, pick_folder, FilePickingAppExt, PickedFile},
     notification::{ToastsExt, ToastsStorage},
-    project::{project_not_loaded, LoadProject, Project, ProjectMeta},
+    project::{LoadProject, Project, ProjectMeta},
 };
 
 use bevy::prelude::*;
@@ -56,7 +56,7 @@ impl Plugin for HomePlugin {
             .insert_resource(CreateProjectForm::default())
             .add_systems(
                 EguiPrimaryContextPass,
-                ui_system.run_if(project_not_loaded()),
+                ui_system.run_if(not(resource_exists::<Project>)),
             )
             .add_observer(load_project_observer)
             .add_observer(handle_select_illustration_observer)

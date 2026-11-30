@@ -6,7 +6,6 @@ mod backup;
 
 use crate::editing::history::EditorHistory;
 use crate::notification::{ToastsExt, ToastsStorage};
-use crate::project::project_loaded;
 use crate::settings::EditorSettings;
 pub use backup::BackupManager;
 use phichain_chart::project::Project;
@@ -18,8 +17,11 @@ impl Plugin for AutoSavePlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<LastEditTime>()
             .init_resource::<AutoSaveState>()
-            .add_systems(Update, track_edit_time_system.run_if(project_loaded()))
-            .add_systems(Update, auto_save_system.run_if(project_loaded()));
+            .add_systems(
+                Update,
+                track_edit_time_system.run_if(resource_exists::<Project>),
+            )
+            .add_systems(Update, auto_save_system.run_if(resource_exists::<Project>));
     }
 }
 

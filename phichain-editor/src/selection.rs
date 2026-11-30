@@ -1,10 +1,10 @@
 use crate::action::ActionRegistrationExt;
 use crate::hotkey::modifier::Modifier;
 use crate::hotkey::Hotkey;
-use crate::project::project_loaded;
 use crate::utils::compat::ControlKeyExt;
 use bevy::prelude::*;
 use phichain_chart::line::Line;
+use phichain_chart::project::Project;
 use phichain_game::curve_note_track::CurveNote;
 use phichain_game::utils::query_ordered_lines;
 use phichain_game::GameSet;
@@ -28,7 +28,9 @@ impl Plugin for SelectionPlugin {
             .add_message::<Select>()
             .add_systems(
                 Update,
-                handle_select_event.before(GameSet).run_if(project_loaded()),
+                handle_select_event
+                    .before(GameSet)
+                    .run_if(resource_exists::<Project>),
             )
             .add_action(
                 "phichain.unselect_all",

@@ -16,13 +16,13 @@ use crate::layout::ui_state::UiState;
 use crate::layout::update::{update_layout_observer, UpdateLayout};
 use crate::misc::WorkingDirectory;
 use crate::notification::ToastsExt;
-use crate::project::project_loaded;
 use crate::ui::sides::SidesExt;
 use bevy::prelude::*;
 use bevy::time::common_conditions::on_timer;
 use bevy_egui::{EguiContext, EguiPrimaryContextPass};
 use bevy_persistent::{Persistent, StorageFormat};
 use egui_dock::DockState;
+use phichain_chart::project::Project;
 use phichain_game::GameSet;
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
@@ -96,7 +96,7 @@ impl Plugin for LayoutPlugin {
             .add_systems(
                 Update,
                 save_layout_system
-                    .run_if(project_loaded())
+                    .run_if(resource_exists::<Project>)
                     .run_if(on_timer(LAYOUT_SAVE_CHECK_INTERVAL)),
             )
             .add_systems(EguiPrimaryContextPass, modal_ui_system.in_set(GameSet))

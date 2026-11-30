@@ -1,8 +1,8 @@
-use crate::project::project_loaded;
 use crate::settings::EditorSettings;
 use bevy::prelude::*;
 use bevy_kira_audio::prelude::*;
 use bevy_persistent::prelude::*;
+use phichain_chart::project::Project;
 use phichain_game::audio::{AudioDuration, InstanceHandle};
 use phichain_game::Paused;
 
@@ -14,7 +14,7 @@ impl Plugin for AudioPlugin {
             .add_systems(
                 Update,
                 (update_volume_system, update_playback_rate_system).run_if(
-                    project_loaded()
+                    resource_exists::<Project>
                         .and_then(resource_exists::<InstanceHandle>)
                         .and_then(resource_exists::<AudioDuration>),
                 ),
@@ -22,7 +22,7 @@ impl Plugin for AudioPlugin {
             .add_systems(
                 Last,
                 sync_playback_state_system.run_if(
-                    project_loaded()
+                    resource_exists::<Project>
                         .and_then(resource_exists::<InstanceHandle>)
                         .and_then(resource_exists::<AudioDuration>),
                 ),
