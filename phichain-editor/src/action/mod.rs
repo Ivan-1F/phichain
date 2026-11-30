@@ -1,5 +1,6 @@
 use crate::hotkey::{Hotkey, HotkeyContext, HotkeyExt};
 use crate::identifier::Identifier;
+use crate::notification::{ToastsExt, ToastsStorage};
 use crate::telemetry::PushTelemetry;
 use bevy::ecs::system::{BoxedSystem, RunSystemError};
 use bevy::prelude::*;
@@ -21,8 +22,10 @@ impl RegisteredAction {
         match self.system.run((), world) {
             Ok(()) | Err(RunSystemError::Skipped(_)) => {}
             Err(RunSystemError::Failed(error)) => {
-                // TODO: show a toast here
                 error!("Action failed: {error}");
+                world
+                    .resource_mut::<ToastsStorage>()
+                    .error(error.to_string().trim_end());
             }
         }
     }
