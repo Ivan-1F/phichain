@@ -165,10 +165,7 @@ fn setup(
         Vec2::new(args.video.width as f32, args.video.height as f32),
     );
     paused.0 = false;
-    *game_config = args
-        .game
-        .clone()
-        .into_game_config(meta.name, meta.level);
+    *game_config = args.game.clone().into_game_config(meta.name, meta.level);
 
     // Game UI reads [`AudioDuration`] to render the progress bar;
     // the renderer does not go through phichain_game::audio::load_audio, so insert it here manually.

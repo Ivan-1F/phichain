@@ -1,7 +1,7 @@
-#[cfg(feature = "bevy")]
-use bevy::ecs::reflect::ReflectComponent;
 use crate::serialization::PhichainChart;
 use anyhow::Context;
+#[cfg(feature = "bevy")]
+use bevy::ecs::reflect::ReflectComponent;
 use serde::{Deserialize, Serialize};
 use std::ffi::OsStr;
 use std::fs::File;
@@ -81,8 +81,11 @@ impl Project {
         std::fs::copy(music, media_target(&root, "music", music))
             .context("Failed to copy music file")?;
         if let Some(illustration) = illustration {
-            std::fs::copy(illustration, media_target(&root, "illustration", illustration))
-                .context("Failed to copy illustration file")?;
+            std::fs::copy(
+                illustration,
+                media_target(&root, "illustration", illustration),
+            )
+            .context("Failed to copy illustration file")?;
         }
         std::fs::write(root.join(META_FILE), serde_json::to_string_pretty(meta)?)
             .context("Failed to write meta")?;
@@ -180,9 +183,14 @@ mod tests {
         std::fs::write(&music_file, b"").unwrap();
         let chart = PhichainChart::new(120.0, Default::default(), vec![Default::default()]);
 
-        let project =
-            Project::create(project_dir.clone(), &music_file, None, &sample_meta(), &chart)
-                .unwrap();
+        let project = Project::create(
+            project_dir.clone(),
+            &music_file,
+            None,
+            &sample_meta(),
+            &chart,
+        )
+        .unwrap();
 
         assert_eq!(project.music_path(), project_dir.join("music.wav"));
         assert!(project.illustration_path().is_none());

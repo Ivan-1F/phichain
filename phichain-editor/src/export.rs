@@ -141,11 +141,7 @@ fn read_project_chart(project: &Project) -> anyhow::Result<PhichainChart> {
     Ok(PhichainChart::from_json_str(&json)?)
 }
 
-fn export_official(
-    path: &Path,
-    project: &Project,
-    meta: &ProjectMeta,
-) -> anyhow::Result<PathBuf> {
+fn export_official(path: &Path, project: &Project, meta: &ProjectMeta) -> anyhow::Result<PathBuf> {
     let chart = read_project_chart(project)?;
     let official = OfficialChart::from_phichain(chart, &OfficialOutputOptions::default())?;
 
@@ -250,9 +246,6 @@ mod tests {
         assert_eq!(line.rotate_events[0].start, 0.0);
         assert_eq!(line.opacity_events[0].start, 0.0);
         assert!(line.speed_events[0].value > 0.0);
-        assert_eq!(
-            fs::read_to_string(project.chart_path()).unwrap(),
-            V6_CHART
-        );
+        assert_eq!(fs::read_to_string(project.chart_path()).unwrap(), V6_CHART);
     }
 }
