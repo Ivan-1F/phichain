@@ -229,7 +229,7 @@ pub fn update_note_y_system(
                             - current_distance)
                             * note.speed
                             - y;
-                        *anchor = Anchor::BOTTOM_CENTER;
+                        anchor.set_if_neq(Anchor::BOTTOM_CENTER);
                         transform.rotation = Quat::from_rotation_z(
                             if note.above { 0.0_f32 } else { 180.0_f32 }.to_radians(),
                         );
@@ -246,7 +246,7 @@ pub fn update_note_y_system(
                         }
                     }
                     _ => {
-                        *anchor = Anchor::CENTER;
+                        anchor.set_if_neq(Anchor::CENTER);
                         transform.rotation = Quat::from_rotation_z(0.0_f32.to_radians());
 
                         // hide notes behind line (cover)
