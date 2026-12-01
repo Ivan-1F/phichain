@@ -160,7 +160,9 @@ pub fn update_line_system(
         Vec2::ZERO
     };
     for (position, rotation, opacity, mut transform, mut sprite, parent) in &mut line_query {
-        sprite.custom_size = Some(line_size);
+        if sprite.custom_size != Some(line_size) {
+            sprite.custom_size = Some(line_size);
+        }
         transform.scale = Vec3::splat(if parent.is_some() { 1.0 } else { scale });
         transform.translation.x = position.0.x / CANVAS_WIDTH * game_viewport.0.width()
             / if parent.is_some() { scale } else { 1.0 };
@@ -168,12 +170,15 @@ pub fn update_line_system(
             / if parent.is_some() { scale } else { 1.0 };
         transform.rotation = Quat::from_rotation_z(rotation.0);
 
-        sprite.color = if config.fc_ap_indicator {
+        let color = if config.fc_ap_indicator {
             PERFECT_COLOR
         } else {
             Color::WHITE
         }
         .with_alpha(opacity.0);
+        if sprite.color != color {
+            sprite.color = color;
+        }
     }
 }
 
@@ -263,15 +268,18 @@ pub fn update_note_texture_system(
     hold_parts: Res<HoldParts>,
 ) {
     for (mut sprite, note, highlighted) in &mut query {
-        match (note.kind, highlighted.is_some()) {
-            (NoteKind::Tap, true) => sprite.image = assets.tap_highlight.clone(),
-            (NoteKind::Drag, true) => sprite.image = assets.drag_highlight.clone(),
-            (NoteKind::Hold { .. }, true) => sprite.image = hold_parts.body_highlight.clone(),
-            (NoteKind::Flick, true) => sprite.image = assets.flick_highlight.clone(),
-            (NoteKind::Tap, false) => sprite.image = assets.tap.clone(),
-            (NoteKind::Drag, false) => sprite.image = assets.drag.clone(),
-            (NoteKind::Hold { .. }, false) => sprite.image = hold_parts.body.clone(),
-            (NoteKind::Flick, false) => sprite.image = assets.flick.clone(),
+        let image = match (note.kind, highlighted.is_some()) {
+            (NoteKind::Tap, true) => &assets.tap_highlight,
+            (NoteKind::Drag, true) => &assets.drag_highlight,
+            (NoteKind::Hold { .. }, true) => &hold_parts.body_highlight,
+            (NoteKind::Flick, true) => &assets.flick_highlight,
+            (NoteKind::Tap, false) => &assets.tap,
+            (NoteKind::Drag, false) => &assets.drag,
+            (NoteKind::Hold { .. }, false) => &hold_parts.body,
+            (NoteKind::Flick, false) => &assets.flick,
+        };
+        if sprite.image != *image {
+            sprite.image = image.clone();
         }
     }
 }
@@ -355,20 +363,26 @@ pub fn update_hold_component_texture_system(
 ) {
     for (mut sprite, child_of) in &mut head_query {
         if let Ok(highlight) = parent_query.get(child_of.parent()).map(|x| x.is_some()) {
-            sprite.image = if highlight {
-                hold_parts.head_highlight.clone()
+            let image = if highlight {
+                &hold_parts.head_highlight
             } else {
-                hold_parts.head.clone()
+                &hold_parts.head
             };
+            if sprite.image != *image {
+                sprite.image = image.clone();
+            }
         }
     }
     for (mut sprite, child_of) in &mut tail_query {
         if let Ok(highlight) = parent_query.get(child_of.parent()).map(|x| x.is_some()) {
-            sprite.image = if highlight {
-                hold_parts.tail_highlight.clone()
+            let image = if highlight {
+                &hold_parts.tail_highlight
             } else {
-                hold_parts.tail.clone()
+                &hold_parts.tail
             };
+            if sprite.image != *image {
+                sprite.image = image.clone();
+            }
         }
     }
 }
@@ -418,7 +432,9 @@ pub fn update_line_texture_system(
     assets: Res<ImageAssets>,
 ) {
     for mut sprite in &mut query {
-        sprite.image = assets.line.clone();
+        if sprite.image != assets.line {
+            sprite.image = assets.line.clone();
+        }
     }
 }
 

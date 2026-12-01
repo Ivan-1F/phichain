@@ -70,7 +70,10 @@ fn update_note_tint_system(
         } else {
             1.0
         };
-        sprite.color = tint.with_alpha(alpha).into();
+        let color = tint.with_alpha(alpha).into();
+        if sprite.color != color {
+            sprite.color = color;
+        }
     }
 }
 
@@ -80,7 +83,9 @@ fn sync_hold_components_tint_system(
 ) {
     for (mut sprite, child_of) in &mut component_query {
         if let Ok(parent_sprite) = parent_query.get(child_of.parent()) {
-            sprite.color = parent_sprite.color;
+            if sprite.color != parent_sprite.color {
+                sprite.color = parent_sprite.color;
+            }
         }
     }
 }

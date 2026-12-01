@@ -17,7 +17,6 @@ impl Plugin for IllustrationPlugin {
             Update,
             (
                 resize_illustration_system,
-                update_alpha_system,
                 place_everything_above_illustration_system,
             )
                 .in_set(GameSet)
@@ -70,7 +69,13 @@ pub fn load_illustration(image: DynamicImage, commands: &mut Commands) {
                 RenderAssetUsages::MAIN_WORLD | RenderAssetUsages::RENDER_WORLD,
             ));
             world.insert_resource(IllustrationAssetId(handle.id()));
-            world.spawn((Sprite::from_image(handle), Illustration));
+            world.spawn((
+                Sprite {
+                    color: Color::WHITE.with_alpha(ILLUSTRATION_ALPHA),
+                    ..Sprite::from_image(handle)
+                },
+                Illustration,
+            ));
         });
     });
 }
@@ -88,19 +93,15 @@ pub fn unload_illustration(world: &mut World) {
     }
 }
 
-fn update_alpha_system(mut query: Query<&mut Sprite, With<Illustration>>) -> Result {
-    let mut illustration = query.single_mut()?;
-    illustration.color.set_alpha(ILLUSTRATION_ALPHA);
-
-    Ok(())
-}
-
 fn resize_illustration_system(
     mut query: Query<&mut Sprite, With<Illustration>>,
     viewport: Res<GameViewport>,
 ) -> Result {
     let mut illustration = query.single_mut()?;
-    illustration.custom_size = Some(viewport.0.size());
+    let size = Some(viewport.0.size());
+    if illustration.custom_size != size {
+        illustration.custom_size = size;
+    }
 
     Ok(())
 }
