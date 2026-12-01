@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- [Editor] Added pinch-to-zoom on trackpads for the timeline
+
 ### Changed
 
 - [Editor] Redesigned tab styling for docked panels and floating windows
@@ -16,6 +20,8 @@
   - Han characters use the regional glyph forms of the interface language
   - Changed the control height from 18 to 20
 - [Core] Non-English characters in the song name and level on the game screen now use Noto Sans CJK
+- [Editor] Zooming the timeline by scrolling with Ctrl (Command on macOS) held now scales with the scroll amount instead of using a fixed step
+- [Editor] Failed actions now show a notification with the reason, and errors in a panel are shown inside the panel
 
 ### Fixed
 
@@ -29,6 +35,12 @@
 - [Editor] Fixed Korean and some symbols (such as ł, ≒, and ✗) showing as boxes in the interface
 - [Core] Fixed Korean and some symbols showing as boxes in the song name and level on the game screen
 - [Editor] Fixed text fields, dropdowns, and buttons on the same row being vertically misaligned
+- [Editor] Fixed the rest of a trackpad momentum scroll on the timeline turning into zoom when Ctrl (Command on macOS) is pressed during it
+- [Editor] Fixed the speed of holding Forward or Backward depending on the frame rate
+- [Editor] Fixed the timeline not moving right away when scrolling back immediately after scrolling past the start or end of the song while paused with Timeline Smooth Seeking enabled
+- [Editor] Fixed time continuing to move backward after changing the time or beat in the top bar right after scrolling the timeline backward while paused with Timeline Smooth Seeking enabled
+- [Editor] Fixed the display falling behind the music after the editor stalls (a single frame longer than 0.25 seconds) until the playback position is changed
+- [Editor] Fixed a project starting to play right away when opened after closing another project during playback
 
 ## [v1.0.0-beta.8] - 2026-11-08
 
