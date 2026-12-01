@@ -90,12 +90,12 @@ impl egui_dock::TabViewer for TabViewer<'_> {
         }
     }
 
-    fn closeable(&mut self, tab: &mut Self::Tab) -> bool {
-        self.allowed_in_windows(tab)
+    fn is_closeable(&self, tab: &Self::Tab) -> bool {
+        *tab != EditorTab::Game.into_identifier()
     }
 
     fn allowed_in_windows(&self, tab: &mut Self::Tab) -> bool {
-        tab.to_string() != EditorTab::Game.into_identifier().to_string()
+        self.is_closeable(tab)
     }
 
     fn clear_background(&self, tab: &Self::Tab) -> bool {
