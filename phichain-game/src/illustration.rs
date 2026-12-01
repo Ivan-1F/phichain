@@ -1,5 +1,6 @@
 use crate::{
     constants::{ILLUSTRATION_ALPHA, ILLUSTRATION_BLUR},
+    layer::ILLUSTRATION_LAYER,
     GameSet,
 };
 use bevy::asset::RenderAssetUsages;
@@ -15,10 +16,7 @@ impl Plugin for IllustrationPlugin {
     fn build(&self, app: &mut App) {
         app.add_systems(
             Update,
-            (
-                resize_illustration_system,
-                place_everything_above_illustration_system,
-            )
+            resize_illustration_system
                 .in_set(GameSet)
                 .run_if(any_with_component::<Illustration>),
         );
@@ -74,6 +72,7 @@ pub fn load_illustration(image: DynamicImage, commands: &mut Commands) {
                     color: Color::WHITE.with_alpha(ILLUSTRATION_ALPHA),
                     ..Sprite::from_image(handle)
                 },
+                Transform::from_xyz(0.0, 0.0, ILLUSTRATION_LAYER),
                 Illustration,
             ));
         });
@@ -104,12 +103,4 @@ fn resize_illustration_system(
     }
 
     Ok(())
-}
-
-fn place_everything_above_illustration_system(
-    mut query: Query<&mut Transform, Without<Illustration>>,
-) {
-    for mut transform in &mut query {
-        transform.translation.z = 1.0;
-    }
 }
