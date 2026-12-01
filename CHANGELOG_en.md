@@ -25,6 +25,7 @@
 
 ### Fixed
 
+- [Editor] Fixed resource packs without a name showing as "Phichain Default" in the resource pack list; they now show their folder or archive name
 - [Core] Fixed line length and thickness not matching vanilla Phigros
 - [Editor] Fixed transition speed events incorrectly showing the unsupported easing selector, easing parameters, and curve editor
 - [Editor] Fixed duplicate borders and mismatched corners where docked panels meet

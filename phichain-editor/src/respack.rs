@@ -59,6 +59,18 @@ impl RespackSource {
             Self::Custom(path) => Cow::Borrowed(path),
         }
     }
+
+    /// The pack's name in the current language, or its file name when it has none
+    pub fn display_name(&self, meta: &RespackMeta) -> String {
+        if !meta.name.is_empty() {
+            return meta.name.get(&rust_i18n::locale()).to_owned();
+        }
+        self.path()
+            .file_name()
+            .and_then(|name| name.to_str())
+            .unwrap_or_default()
+            .to_owned()
+    }
 }
 
 fn reload_saved_pack_on_startup(world: &mut World) {
@@ -143,7 +155,7 @@ fn load_and_apply(world: &mut World) -> Result<String> {
         .clone();
     let path = source.path();
     let pack = load_respack(&path).with_context(|| format!("loading {}", path.display()))?;
-    let name = pack.meta.name.get(&rust_i18n::locale()).to_owned();
+    let name = source.display_name(&pack.meta);
     apply_respack(pack, world)?;
     Ok(name)
 }

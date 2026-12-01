@@ -29,8 +29,8 @@ impl Default for PhiraInfo {
         let hold = HoldMeta::default();
         let hit_fx = HitFxMeta::default();
         Self {
-            name: "Phichain Default".to_owned(),
-            author: "Phichain".to_owned(),
+            name: String::new(),
+            author: String::new(),
             description: String::new(),
             hold_atlas: hold.atlas,
             hold_atlas_mh: hold.highlight_atlas,

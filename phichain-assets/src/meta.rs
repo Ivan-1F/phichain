@@ -52,7 +52,7 @@ impl Default for Localized {
 }
 
 /// Resource pack metadata parsed from `meta.toml`.
-#[derive(Debug, Clone, Resource, Deserialize)]
+#[derive(Debug, Clone, Default, Resource, Deserialize)]
 #[serde(default)]
 pub struct RespackMeta {
     pub name: Localized,
@@ -79,18 +79,6 @@ pub struct HitFxMeta {
     pub scale: f32,
     /// Total hit effect animation duration in seconds.
     pub duration: f32,
-}
-
-impl Default for RespackMeta {
-    fn default() -> Self {
-        Self {
-            name: Localized::Single("Phichain Default".to_owned()),
-            author: "Phichain".to_owned(),
-            description: Localized::default(),
-            hold: HoldMeta::default(),
-            hit_fx: HitFxMeta::default(),
-        }
-    }
 }
 
 impl Default for HoldMeta {

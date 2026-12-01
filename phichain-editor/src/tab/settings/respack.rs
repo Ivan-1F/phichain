@@ -125,16 +125,7 @@ fn respack_row_ui(ui: &mut Ui, cached: &Cached, selected: bool) -> bool {
     let (entry, previews) = cached;
     let locale = rust_i18n::locale();
 
-    let title = if !entry.meta.name.is_empty() {
-        entry.meta.name.get(&locale).to_owned()
-    } else if let RespackSource::Custom(path) = &entry.source {
-        path.file_name()
-            .and_then(|n| n.to_str())
-            .unwrap_or_default()
-            .to_owned()
-    } else {
-        String::new()
-    };
+    let title = entry.source.display_name(&entry.meta);
 
     button_frame(ui, selected, |ui, text_color| {
         ui.set_width(ui.available_width());
